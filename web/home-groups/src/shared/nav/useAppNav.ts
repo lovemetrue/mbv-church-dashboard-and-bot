@@ -2,6 +2,8 @@ import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { BucketFilter } from '../../entities/buckets';
 import type { OtherFilter, OtherView, ReconcileFilter, RequestsView } from '../../entities/others';
+import { serializeFilter } from '../filters';
+import { ru } from '../i18n/ru';
 import {
   parseBucket,
   parseEntity,
@@ -114,6 +116,16 @@ export function useAppNav() {
     goResponsible: (who: string | null) => setParams(() => new URLSearchParams({ tab: 'requests', resp: who ?? RESP_NOBODY })),
     /** «Обращений открыто» в «Команде»: «Заявки» во вкладке обращений. Поиск шапки не переносим, как и у goResponsible. */
     goOthers: (view: OtherView = 'questions') => setParams(() => new URLSearchParams({ tab: 'requests', view })),
+    /**
+     * Плитка «Новых заявок» в кампании: «Заявки» с отбором «зарегистрировавшиеся на кампанию». Поиск шапки не переносим,
+     * как и у остальных переходов из «Команды»: он спрятал бы часть заявок, и список разошёлся бы с плиткой.
+     */
+    goCampaignRequests: () =>
+      setParams(() => {
+        const next = new URLSearchParams({ tab: 'requests' });
+        next.append('f', serializeFilter({ field: ru.requests.filters.fields.campaign, op: 'eq', value: ru.reference.yes }));
+        return next;
+      }),
     goBucket: (b: BucketFilter) => setParams((prev) => {
       const next = tabParams(prev, 'requests');
       if (b !== 'all') next.set('bucket', b);

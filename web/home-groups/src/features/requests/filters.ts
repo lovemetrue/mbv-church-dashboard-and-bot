@@ -23,6 +23,7 @@ export const REQUEST_FIELDS: FieldDef[] = [
   { key: t.fields.group, groupable: true },
   { key: t.fields.responsible, groupable: true },
   { key: t.fields.source, groupable: true },
+  { key: t.fields.campaign, groupable: true },
 ];
 
 /** Порядок полей в списке окна «Фильтры». */
@@ -85,6 +86,9 @@ export function requestRow(r: RequestItem): Row {
     [t.fields.group]: group ?? null,
     [t.fields.responsible]: r.responsible,
     [t.fields.source]: r.source,
+    // «Зарегистрирован в кампании» — регистрировался ли человек заявки участником кампании. Ключ человека в «Людях»
+    // начинается с «u» только у регистрации («u12»), у карточки без регистрации («p…») и старой заявки («r…») — нет.
+    [t.fields.campaign]: r.personKey.startsWith('u') ? ru.reference.yes : ru.reference.no,
   };
 }
 

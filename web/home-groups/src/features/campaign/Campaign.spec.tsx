@@ -106,6 +106,16 @@ describe('«Кампания»: плитки', () => {
     expect(valueOf(tiles, 'День кампании')).toHaveTextContent('13 из 40');
   });
 
+  test('плитка «Новых заявок» ведёт на «Заявки» с отбором «зарегистрировавшиеся на кампанию»', async () => {
+    openCampaign();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Новых заявок: 14. Открыть список' }));
+    // Отбор записан в адрес и показан чипом: значит список сужен до зарегистрировавшихся на кампанию.
+    expect(await screen.findByRole('button', { name: 'Убрать отбор: Зарегистрирован в кампании = Да' })).toBeInTheDocument();
+    expect(currentSearch().get('tab')).toBe('requests');
+    expect(currentSearch().getAll('f')).toContain('Зарегистрирован в кампании:eq:Да');
+  });
+
   test.each([
     ['идёт', 13, '13 из 40'],
     ['до старта', 0, 'до старта'],

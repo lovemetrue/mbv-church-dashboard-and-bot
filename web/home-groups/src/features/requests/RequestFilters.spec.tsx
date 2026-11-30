@@ -47,6 +47,17 @@ describe('отборы заявок: движок справочников', () 
   test('мусор и чужие поля в адресе отбрасываются', () => {
     expect(parseRequestFilters(['Пол:eq:Женский', 'Телефон:eq:1', 'хлам'])).toEqual([{ field: 'Пол', op: 'eq', value: 'Женский' }]);
   });
+
+  test('«Зарегистрирован в кампании»: «Да» только у заявки с человеком-регистрацией (ключ «u…»)', () => {
+    const registered = { ...items[0]!, personKey: 'u7' };
+    const card = { ...items[1]!, personKey: 'p3' };
+    const old = { ...items[2]!, personKey: 'r12' };
+    const list = [registered, card, old];
+    const onlyRegistered = filterRequests(list, [{ field: 'Зарегистрирован в кампании', op: 'eq', value: 'Да' }]);
+    expect(onlyRegistered.map((r) => r.id)).toEqual([registered.id]);
+    const onlyNot = filterRequests(list, [{ field: 'Зарегистрирован в кампании', op: 'eq', value: 'Нет' }]);
+    expect(onlyNot.map((r) => r.id).sort((a, b) => a - b)).toEqual([card.id, old.id].sort((a, b) => a - b));
+  });
 });
 
 describe('«Заявки»: фильтры на экране', () => {

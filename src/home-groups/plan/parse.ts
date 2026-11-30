@@ -103,10 +103,9 @@ const GROUP_AGE_RANGES: readonly (readonly [number, number])[] = [
 
 /**
  * Возраст группы — набор пятилеток (`GROUP_AGE_BUCKETS`): форма пишет их через запятую («21-25, 26-30»). Старый
- * диапазон из таблицы церкви («35-50») раскладывается на все пятилетки, которые он задевает, по включительному
- * пересечению: граничные возраста не теряются, а диапазон расширяется до полной пятилетки («25-40» → «21-40») —
- * сужение опаснее, оно молча выкинуло бы подходящих людей из подбора. «Любой», пусто и мусор — пустой список:
- * возраст группы неизвестен. Тем же правилом миграция 073 перепишет старые значения в базе.
+ * диапазон из таблицы церкви («35-50») раскладывается на пятилетки, которые он задевает, по строгому пересечению:
+ * касание в одной цифре пятилетку не добавляет («35-50» → «36-40, 41-45, 46-50», без «31-35»). «Любой», пусто и
+ * мусор — пустой список: возраст группы неизвестен. Тем же правилом миграция 074 пересчитала значения в базе.
  */
 export function groupAgeCategories(text: string | null | undefined): string[] {
   const parts = (text ?? '').split(',').map((p) => p.trim()).filter(Boolean);
@@ -120,9 +119,11 @@ export function groupAgeCategories(text: string | null | undefined): string[] {
     const range = ageRange(part);
     if (!range) continue;
     const [lo, hi] = range;
+    const isPoint = lo === hi;
     for (let i = 0; i < GROUP_AGE_BUCKETS.length; i++) {
       const [from, to] = GROUP_AGE_RANGES[i]!;
-      if (lo <= to && from <= hi) picked.add(GROUP_AGE_BUCKETS[i]!);
+      const inside = isPoint ? from <= lo && lo <= to : lo < to && from < hi;
+      if (inside) picked.add(GROUP_AGE_BUCKETS[i]!);
     }
   }
   return GROUP_AGE_BUCKETS.filter((a) => picked.has(a));

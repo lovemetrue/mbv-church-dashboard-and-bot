@@ -194,30 +194,30 @@ describe('категории возраста группы', () => {
     expect(groupAgeCategories('18-20')).toEqual(['18-20']);
   });
 
-  test('старая широкая категория раскладывается на все пятилетки, которые задевает', () => {
-    expect(groupAgeCategories('25-40')).toEqual(['21-25', '26-30', '31-35', '36-40']);
-    expect(groupAgeCategories('40-55')).toEqual(['36-40', '41-45', '46-50', '51-55']);
-    expect(groupAgeCategories('55-65')).toEqual(['51-55', '56-60', '61-64', '65+']);
+  test('старая широкая категория раскладывается на пятилетки, которые задевает, без касания в одной цифре', () => {
+    expect(groupAgeCategories('25-40')).toEqual(['26-30', '31-35', '36-40']);
+    expect(groupAgeCategories('40-55')).toEqual(['41-45', '46-50', '51-55']);
+    expect(groupAgeCategories('55-65')).toEqual(['56-60', '61-64']);
     expect(groupAgeCategories('18-25')).toEqual(['18-20', '21-25']);
   });
 
   test('список старых категорий раскладывается по частям: «25-40, 40-55» → объединение пятилеток', () => {
-    expect(groupAgeCategories('25-40, 40-55')).toEqual(['21-25', '26-30', '31-35', '36-40', '41-45', '46-50', '51-55']);
+    expect(groupAgeCategories('25-40, 40-55')).toEqual(['26-30', '31-35', '36-40', '41-45', '46-50', '51-55']);
     expect(groupAgeCategories('18-25, 65+')).toEqual(['18-20', '21-25', '65+']);
   });
 
-  test('старый диапазон из таблицы — все пятилетки, которые он задевает', () => {
-    expect(groupAgeCategories('35-50')).toEqual(['31-35', '36-40', '41-45', '46-50']);
-    expect(groupAgeCategories('50-60')).toEqual(['46-50', '51-55', '56-60']);
+  test('старый диапазон из таблицы — пятилетки, которые он задевает, без касания в одной цифре', () => {
+    expect(groupAgeCategories('35-50')).toEqual(['36-40', '41-45', '46-50']);
+    expect(groupAgeCategories('50-60')).toEqual(['51-55', '56-60']);
     expect(groupAgeCategories('16-25')).toEqual(['подростки (до 18 лет)', '18-20', '21-25']);
-    expect(groupAgeCategories('25-35')).toEqual(['21-25', '26-30', '31-35']);
-    expect(groupAgeCategories('35-45 лет')).toEqual(['31-35', '36-40', '41-45']);
+    expect(groupAgeCategories('25-35')).toEqual(['26-30', '31-35']);
+    expect(groupAgeCategories('35-45 лет')).toEqual(['36-40', '41-45']);
     expect(groupAgeCategories('65+')).toEqual(['65+']);
   });
 
-  test('граничные возраста не теряются: «40» попадает в «36-40», «35-40» задевает две пятилетки', () => {
+  test('одиночное число попадает в свою пятилетку; «35-40» не задевает «31-35»', () => {
     expect(groupAgeCategories('40')).toEqual(['36-40']);
-    expect(groupAgeCategories('35-40')).toEqual(['31-35', '36-40']);
+    expect(groupAgeCategories('35-40')).toEqual(['36-40']);
   });
 
   test('«любой», пусто и мусор — категорий нет (возраст группы неизвестен)', () => {
@@ -226,7 +226,7 @@ describe('категории возраста группы', () => {
 
   test('диапазоны для подбора: у каждой пятилетки свой, а неизвестный возраст — пустой список', () => {
     expect(parseGroupAgeRanges('21-25, 56-60')).toEqual([[21, 25], [56, 60]]);
-    expect(parseGroupAgeRanges('35-50')).toEqual([[31, 35], [36, 40], [41, 45], [46, 50]]);
+    expect(parseGroupAgeRanges('35-50')).toEqual([[36, 40], [41, 45], [46, 50]]);
     expect(parseGroupAgeRanges('любой')).toEqual([]);
     expect(parseGroupAgeRanges(null)).toEqual([]);
   });

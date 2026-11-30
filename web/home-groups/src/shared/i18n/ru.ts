@@ -1145,6 +1145,7 @@ export const ru = {
       noOnline: 'Без онлайн-групп',
       noRefer: 'Не направлять',
       filtersLabel: 'Какие группы показать на карте',
+      filters: 'Фильтры карты',
       count: (shown: number, noCoords: number) => `На карте групп: ${shown}. Без координат: ${noCoords}.`,
       noKey: 'Ключ карты не задан.',
       noKeyFix: 'Ввести ключ в «Настройки → Карта»',

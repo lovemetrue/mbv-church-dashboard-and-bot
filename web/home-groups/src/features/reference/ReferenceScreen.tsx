@@ -115,7 +115,7 @@ function AddCoordinator() {
  * Таблица групп: одна и та же в «Справочнике → Группы» и на вкладке «Группы». Отборы, столбцы, сортировка и сохранённые
  * виды общие (хранятся по имени справочника `groups`), поэтому настроенное в одном месте видно и в другом.
  */
-export function GroupsWorkplace() {
+export function GroupsWorkplace({ withMap = false }: { withMap?: boolean }) {
   const groups = useGroups();
   const person = useMe().data?.person;
   const myName = person?.name ?? null;
@@ -137,9 +137,11 @@ export function GroupsWorkplace() {
       items={groups.data?.items}
       renderCard={(g, close) => <GroupCard g={g} onClose={close} />}
       extra={
-        <Collapsible title={ru.reference.map.title} className={styles.mapBlock}>
-          <GroupsMap freshOnOpen />
-        </Collapsible>
+        withMap ? (
+          <Collapsible title={ru.reference.map.title} className={styles.mapBlock} defaultOpen>
+            <GroupsMap freshOnOpen />
+          </Collapsible>
+        ) : undefined
       }
     />
   );
@@ -150,7 +152,7 @@ interface EntityViewProps<T> {
   query: UseQueryResult<unknown>;
   items: readonly T[] | undefined;
   renderCard: (item: T, close: () => void) => React.ReactNode;
-  /** Блок под таблицей (у групп — карта). */
+  /** Блок над таблицей (у групп — карта). */
   extra?: React.ReactNode;
   /** Кнопки справа в строке инструментов (у координаторов — «Добавить координатора»). */
   actions?: React.ReactNode;
@@ -254,6 +256,7 @@ function EntityView<T>({ config, query, items, renderCard, extra, actions }: Ent
         </ul>
       )}
 
+      {extra}
       <ReferenceTable
         label={config.label}
         columns={config.columns.filter((c) => columns.includes(c))}
@@ -266,7 +269,6 @@ function EntityView<T>({ config, query, items, renderCard, extra, actions }: Ent
         onSort={sortBy}
         onSelect={nav.openRecord}
       />
-      {extra}
       {selected && renderCard(selected, nav.closeRecord)}
     </>
   );

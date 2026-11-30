@@ -220,7 +220,7 @@ describe('«Сегодня»: карта групп', () => {
     const all = placed.length;
     const code = String(placed[0]!.props.hintContent).split(',')[0]!;
     await user.click(within(box).getByRole('button', { name: /^Фильтры/ }));
-    const dlg = screen.getByRole('dialog', { name: 'Фильтры' });
+    const dlg = screen.getByRole('dialog', { name: 'Фильтры карты' });
     await user.selectOptions(within(dlg).getByLabelText('Поле'), 'Код');
     await user.click(within(dlg).getByRole('checkbox', { name: code }));
     await user.click(within(dlg).getByRole('button', { name: 'Добавить' }));
@@ -240,7 +240,7 @@ describe('«Сегодня»: карта групп', () => {
     const { box } = await openMap({ groups: () => json({ ...base, items }) });
     const user = await goLive(box);
     await user.click(within(box).getByRole('button', { name: /^Фильтры/ }));
-    const dlg = screen.getByRole('dialog', { name: 'Фильтры' });
+    const dlg = screen.getByRole('dialog', { name: 'Фильтры карты' });
     await user.selectOptions(within(dlg).getByLabelText('Поле'), 'День');
     await user.click(within(dlg).getByRole('checkbox', { name: 'Чт' }));
     await user.click(within(dlg).getByRole('button', { name: 'Добавить' }));

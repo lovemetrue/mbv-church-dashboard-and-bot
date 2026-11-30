@@ -16,8 +16,8 @@ function readOpen(key: string | undefined): boolean {
  * карта в «Заявках» берёт данные при раскрытии, а не при каждом заходе. `storageKey` — браузер помнит, раскрыт ли блок
  * (localStorage, как остальные личные настройки); без него блок свёрнут при каждом показе.
  */
-export function Collapsible({ title, storageKey, className, children }: { title: string; storageKey?: string; className?: string; children: ReactNode }) {
-  const [open, setOpen] = useState(() => readOpen(storageKey));
+export function Collapsible({ title, storageKey, className, children, defaultOpen = false }: { title: string; storageKey?: string; className?: string; children: ReactNode; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(() => (storageKey ? readOpen(storageKey) : defaultOpen));
   const bodyId = useId();
   function toggle() {
     const next = !open;

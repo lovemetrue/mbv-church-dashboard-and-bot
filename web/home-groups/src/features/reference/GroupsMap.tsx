@@ -223,7 +223,7 @@ export function GroupsMap({ freshOnOpen = false }: { freshOnOpen?: boolean }) {
             <input type="checkbox" checked={view.noRefer} onChange={(e) => setView({ noRefer: e.target.checked })} /> {t.noRefer}
           </label>
         </div>
-        <Popover label={ru.reference.filters} badge={view.filters.length || undefined} title={ru.reference.filters}>
+        <Popover label={t.filters} badge={view.filters.length || undefined} title={t.filters}>
           <FilterPanel
             config={filterConfig}
             rows={rows}

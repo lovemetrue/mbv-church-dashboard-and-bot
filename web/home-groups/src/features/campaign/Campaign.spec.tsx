@@ -102,18 +102,17 @@ describe('«Кампания»: плитки', () => {
     expect(valueOf(tiles, 'Зарегистрировано')).toHaveTextContent('с полной анкетой: 61');
     expect(valueOf(tiles, 'Наборов выдано')).toHaveTextContent('43');
     expect(valueOf(tiles, 'Бросили анкету')).toHaveTextContent('17');
-    expect(valueOf(tiles, 'Новых заявок')).toHaveTextContent('14');
+    expect(valueOf(tiles, 'Новых за компанию')).toHaveTextContent('14');
     expect(valueOf(tiles, 'День кампании')).toHaveTextContent('13 из 40');
   });
 
-  test('плитка «Новых заявок» ведёт на «Заявки» с отбором «зарегистрировавшиеся на кампанию»', async () => {
+  test('плитка «Новых за компанию» ведёт на «Заявки» с отбором «Статус = Новая»', async () => {
     openCampaign();
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Новых заявок: 14. Открыть список' }));
-    // Отбор записан в адрес и показан чипом: значит список сужен до зарегистрировавшихся на кампанию.
-    expect(await screen.findByRole('button', { name: 'Убрать отбор: Зарегистрирован в кампании = Да' })).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Новых за компанию: 14. Открыть список' }));
+    expect(await screen.findByRole('button', { name: 'Убрать отбор: Статус = Новая' })).toBeInTheDocument();
     expect(currentSearch().get('tab')).toBe('requests');
-    expect(currentSearch().getAll('f')).toContain('Зарегистрирован в кампании:eq:Да');
+    expect(currentSearch().getAll('f')).toContain('Статус:eq:Новая');
   });
 
   test.each([

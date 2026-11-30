@@ -117,13 +117,13 @@ export function useAppNav() {
     /** «Обращений открыто» в «Команде»: «Заявки» во вкладке обращений. Поиск шапки не переносим, как и у goResponsible. */
     goOthers: (view: OtherView = 'questions') => setParams(() => new URLSearchParams({ tab: 'requests', view })),
     /**
-     * Плитка «Новых заявок» в кампании: «Заявки» с отбором «зарегистрировавшиеся на кампанию». Поиск шапки не переносим,
+     * Плитка «Новых за компанию» в кампании: «Заявки» с отбором «Статус = Новая». Поиск шапки не переносим,
      * как и у остальных переходов из «Команды»: он спрятал бы часть заявок, и список разошёлся бы с плиткой.
      */
     goCampaignRequests: () =>
       setParams(() => {
         const next = new URLSearchParams({ tab: 'requests' });
-        next.append('f', serializeFilter({ field: ru.requests.filters.fields.campaign, op: 'eq', value: ru.reference.yes }));
+        next.append('f', serializeFilter({ field: ru.requests.filters.fields.status, op: 'eq', value: 'Новая' }));
         return next;
       }),
     goBucket: (b: BucketFilter) => setParams((prev) => {

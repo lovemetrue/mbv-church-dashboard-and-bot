@@ -19,8 +19,9 @@ import { downloadCsv, toCsv } from '../../shared/csv';
 import { ru } from '../../shared/i18n/ru';
 import { ENTITY_IDS, useAppNav, type EntityId } from '../../shared/nav';
 import { CoordinatorDialog } from '../create/CreateDialog';
-import { Button, Chip, ErrorState, LoadingState, Popover } from '../../shared/ui';
+import { Button, Chip, Collapsible, ErrorState, LoadingState, Popover } from '../../shared/ui';
 import { CoordinatorCard, GroupCard, PersonCard } from './Cards';
+import { GroupsMap } from './GroupsMap';
 import { coordinatorsConfig, groupsConfig, myGroupsPreset, peopleConfig, type EntityConfig } from './config';
 import { FilterPanel, filterChipLabel } from './FilterPanel';
 import { ReferenceTable } from './ReferenceTable';
@@ -135,6 +136,11 @@ export function GroupsWorkplace() {
       query={groups}
       items={groups.data?.items}
       renderCard={(g, close) => <GroupCard g={g} onClose={close} />}
+      extra={
+        <Collapsible title={ru.reference.map.title} className={styles.mapBlock}>
+          <GroupsMap freshOnOpen />
+        </Collapsible>
+      }
     />
   );
 }

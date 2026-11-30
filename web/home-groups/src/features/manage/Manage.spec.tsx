@@ -4,6 +4,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { App } from '../../app/App';
 import { currentSearch, renderAt, stubFetchWithFixtures } from '../../test/render';
 import { groupsWith } from '../requests/requestsTestKit';
+import { todayIso } from './editSpec';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -271,6 +272,22 @@ describe('правка группы', () => {
     await user.click(saveButton(dialog));
     await waitFor(() => expect(posts(fetchMock)).toHaveLength(1));
     expect(posts(fetchMock)[0]!.body).toEqual({ fields: { time: '19:30', feedbackAt: '2026-10-09' } });
+  });
+
+  test('включение «Данные проверены» подставляет сегодняшнюю дату обратной связи', async () => {
+    const fetchMock = stubFetchWithFixtures({
+      groups: () => json(groupsWith(1, { checked: false, verifiedDaysAgo: null })),
+      'groups/1/update': () => json({ ok: true }),
+    });
+    const user = userEvent.setup();
+    const { dialog } = await openGroupEdit(user, 1);
+    const box = within(dialog).getByRole('checkbox', { name: 'Данные проверены' });
+    expect(box).not.toBeChecked();
+    await user.click(box);
+    expect(within(dialog).getByLabelText('Дата обратной связи')).toHaveValue(todayIso());
+    await user.click(saveButton(dialog));
+    await waitFor(() => expect(posts(fetchMock)).toHaveLength(1));
+    expect(posts(fetchMock)[0]).toEqual({ path: 'groups/1/update', body: { fields: { checked: '1', feedbackAt: todayIso() } } });
   });
 
   test('флажок «Не направлять»: включение шлёт «1», выключение шлёт «0»', async () => {

@@ -23,6 +23,7 @@ export const REQUEST_FIELDS: FieldDef[] = [
   { key: t.fields.group, groupable: true },
   { key: t.fields.responsible, groupable: true },
   { key: t.fields.source, groupable: true },
+  { key: t.fields.status, groupable: true },
 ];
 
 /** Порядок полей в списке окна «Фильтры». */
@@ -85,6 +86,7 @@ export function requestRow(r: RequestItem): Row {
     [t.fields.group]: group ?? null,
     [t.fields.responsible]: r.responsible,
     [t.fields.source]: r.source,
+    [t.fields.status]: r.status,
   };
 }
 

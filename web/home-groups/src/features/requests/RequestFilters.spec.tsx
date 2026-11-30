@@ -47,6 +47,14 @@ describe('отборы заявок: движок справочников', () 
   test('мусор и чужие поля в адресе отбрасываются', () => {
     expect(parseRequestFilters(['Пол:eq:Женский', 'Телефон:eq:1', 'хлам'])).toEqual([{ field: 'Пол', op: 'eq', value: 'Женский' }]);
   });
+
+  test('«Статус»: «Новая» отбирает только новые заявки', () => {
+    const newReq = { ...items[0]!, status: 'Новая' };
+    const inWork = { ...items[1]!, status: 'В работе' };
+    const list = [newReq, inWork];
+    const onlyNew = filterRequests(list, [{ field: 'Статус', op: 'eq', value: 'Новая' }]);
+    expect(onlyNew.map((r) => r.id)).toEqual([newReq.id]);
+  });
 });
 
 describe('«Заявки»: фильтры на экране', () => {

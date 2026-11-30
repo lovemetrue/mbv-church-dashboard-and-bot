@@ -26,7 +26,7 @@ function dayText(day: CampaignView['day']): string {
 }
 
 /** Пять плиток сверху. Подпись идёт первой в разметке (список определений), число — под ней. */
-export function Tiles({ data, onOpenKits }: { data: CampaignView; onOpenKits: () => void }) {
+export function Tiles({ data, onOpenKits, onOpenRequests }: { data: CampaignView; onOpenKits: () => void; onOpenRequests: () => void }) {
   const p = data.participants;
   return (
     <section aria-label={t.tilesLabel}>
@@ -51,7 +51,12 @@ export function Tiles({ data, onOpenKits }: { data: CampaignView; onOpenKits: ()
         </div>
         <div className={styles.tile}>
           <dt className={styles.tileLabel}>{t.tileNewRequests}</dt>
-          <dd className={`${styles.tileNum} num`}>{data.newRequests}</dd>
+          <dd className={styles.tileNum}>
+            <button type="button" className={`${styles.tileButton} num`} aria-label={t.requestsOpenLabel(data.newRequests)} onClick={onOpenRequests}>
+              {data.newRequests}
+            </button>
+          </dd>
+          <dd className={styles.tileSub}>{t.requestsOpenHint}</dd>
         </div>
         <div className={styles.tile}>
           <dt className={styles.tileLabel}>{t.tileDay}</dt>

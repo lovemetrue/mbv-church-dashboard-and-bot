@@ -87,6 +87,12 @@ function feedbackNow(days: number | null): string {
   return m.group.feedbackAgo(days);
 }
 
+/** Сегодня по местному времени служителя («2026-10-11»): `toISOString` в плюсовом поясе утром дал бы вчерашний день. */
+export function todayIso(now: Date = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+}
+
 /**
  * Форма правки группы. Сервер не отдаёт интерфейсу «время» и «дату обратной связи» в чистом виде
  * (только собранное «Вт, Чт — 19:00» и «дней назад»), поэтому эти поля пустые и отправляются, только если
@@ -192,7 +198,14 @@ function groupEditFields(g: GroupItem, meta: FormMeta): EditSpec {
       // Метро — внизу основных данных: обычно его ставит адрес, а руками правят, если определилось неверно или адреса пока нет.
       { name: 'metro', label: t.metro, kind: 'text', wide: true, hint: m.group.metroHint, hiddenWhen: isOnline },
       { name: 'comment', label: t.comment, kind: 'textarea', wide: true },
-      { name: 'checked', label: t.checked, kind: 'checkbox', wide: true },
+      {
+        name: 'checked',
+        label: t.checked,
+        kind: 'checkbox',
+        wide: true,
+        // Включение «Данные проверены» — проверка прошла сегодня: подставляем текущий день в дату обратной связи.
+        onSet: (v): Record<string, string> => (v ? { feedbackAt: todayIso() } : {}),
+      },
       { name: 'campaignRegistered', label: t.campaignRegistered, kind: 'checkbox', wide: true },
       { name: 'campaignOnly', label: t.campaignOnly, kind: 'checkbox', wide: true },
       { name: 'doNotRefer', label: m.group.doNotRefer, kind: 'checkbox', wide: true, hint: m.group.doNotReferHint },

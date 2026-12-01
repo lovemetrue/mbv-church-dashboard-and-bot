@@ -23,7 +23,7 @@ import { Button, Chip, Collapsible, ErrorState, LoadingState, Popover } from '..
 import { CoordinatorCard, GroupCard, PersonCard } from './Cards';
 import { GroupsMap } from './GroupsMap';
 import { displayAge } from '../../shared/AgeRangeField';
-import { coordinatorsConfig, groupsConfig, myGroupsPreset, peopleConfig, type EntityConfig } from './config';
+import { coordinatorsConfig, displayVerification, groupsConfig, myGroupsPreset, peopleConfig, type EntityConfig } from './config';
 import { FilterPanel, filterChipLabel } from './FilterPanel';
 import { ReferenceTable } from './ReferenceTable';
 import { useTableState } from './useTableState';
@@ -194,7 +194,7 @@ function EntityView<T>({ config, query, items, renderCard, extra, actions }: Ent
     downloadCsv(
       `${config.id}-${date}.csv`,
       // Запись, попавшая в несколько групп поля-списка, в выгрузке — одной строкой.
-      toCsv(cols, [...new Set(groups.flatMap((g) => g.rows))].map((r) => cols.map((c) => c === 'Возраст' && typeof r['_ageDisplay'] === 'string' ? displayAge(r['_ageDisplay']) : r[c] ?? null))),
+      toCsv(cols, [...new Set(groups.flatMap((g) => g.rows))].map((r) => cols.map((c) => c === 'Возраст' && typeof r['_ageDisplay'] === 'string' ? displayAge(r['_ageDisplay']) : c === 'Данные проверены' ? displayVerification(r[c] ?? null, r['_verifiedDaysAgo']) : r[c] ?? null))),
     );
   };
 

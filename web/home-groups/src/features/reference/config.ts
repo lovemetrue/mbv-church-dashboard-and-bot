@@ -37,6 +37,13 @@ export const takesNew = (g: Pick<GroupItem, 'chamber' | 'doNotRefer'>): boolean 
 
 const f = (key: string, extra?: Omit<FieldDef, 'key'>): FieldDef => ({ key, ...extra });
 
+/** В списке и выгрузке дата дополняет отметку, но отборы по «Да / Нет» остаются прежними. */
+export function displayVerification(value: string | number | null, days: string | number | null | undefined): string {
+  const label = displayCell('Данные проверены', value);
+  if (value !== ru.reference.yes || typeof days !== 'number') return label;
+  return `${label} · ${days === 0 ? ru.reference.verifiedToday : ru.reference.verifiedAgo(days)}`;
+}
+
 export const groupsConfig: EntityConfig<GroupItem> = {
   id: 'groups',
   label: ru.reference.groups,
@@ -136,6 +143,7 @@ export const groupsConfig: EntityConfig<GroupItem> = {
     Вместимость: g.capacity,
     Статус: g.status,
     'Данные проверены': yesNo(g.checked),
+    _verifiedDaysAgo: g.verifiedDaysAgo,
     '40 дней': yesNo(g.campaignRegistered),
     'Только в кампанию': yesNo(g.campaignOnly),
     'Принимает новых': yesNo(takesNew(g)),

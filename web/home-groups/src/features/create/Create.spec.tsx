@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { App } from '../../app/App';
 import { renderAt, stubFetchWithFixtures, currentSearch } from '../../test/render';
+import { todayIso } from './specs';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -341,6 +342,16 @@ describe('«+ Создать»: заявка', () => {
 });
 
 describe('«+ Создать»: группа', () => {
+  test('при создании отметка «Данные проверены» подставляет сегодняшнюю дату', async () => {
+    stubFetchWithFixtures({ me: meOf(null) });
+    const user = userEvent.setup();
+    renderAt(<App />, REFERENCE);
+    const dialog = await ready(await openForm(user, 'Группа'));
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Данные проверены' }));
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    expect(within(dialog).getByLabelText('Дата обратной связи')).toHaveValue(today);
+  });
   test('форма группы шлёт нужные имена полей; хватает адреса — район и метро не выбирают', async () => {
     const fetchMock = stubFetchWithFixtures({
       me: meOf(null),
@@ -439,7 +450,7 @@ describe('«+ Создать»: группа', () => {
     expect(posts(fetchMock)[0]!.body.fields).toEqual({
       leader: 'Ольга Крылова', address: 'Комендантский пр., 12', direction: 'Молодёжное служение', status: 'Функционирует',
       coLeader: 'Анна Петрова', coLeaderPhone: '+7 921 000-11-44', composition: 'Мужская, Ментальная',
-      training: 'Да', feedbackAt: '2026-09-10', checked: '1', campaignRegistered: '1',
+      training: 'Да', feedbackAt: todayIso(), checked: '1', campaignRegistered: '1',
     });
   });
 

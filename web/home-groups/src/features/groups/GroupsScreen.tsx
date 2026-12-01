@@ -5,5 +5,5 @@ import { GroupsWorkplace } from '../reference/ReferenceScreen';
  * столбцами и сохранёнными видами), только вынесенная на верхний уровень, чтобы её не искать в справочнике.
  */
 export function GroupsScreen() {
-  return <GroupsWorkplace />;
+  return <GroupsWorkplace withMap />;
 }

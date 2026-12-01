@@ -9,7 +9,7 @@ import { currentSearch, renderAt, stubFetchWithFixtures } from '../../test/rende
 afterEach(() => vi.unstubAllGlobals());
 
 describe('вкладка «Группы»', () => {
-  test('стоит рядом с «Заявками» и показывает таблицу групп со свёрнутой картой (как в «Заявках»)', async () => {
+  test('стоит рядом с «Заявками» и показывает таблицу групп с картой над ней, развёрнутой по умолчанию', async () => {
     const fetchMock = stubFetchWithFixtures();
     const user = userEvent.setup();
     renderAt(<App />);
@@ -17,13 +17,12 @@ describe('вкладка «Группы»', () => {
     expect(currentSearch().get('tab')).toBe('groups');
     const table = await screen.findByRole('table');
     expect(within(table).getAllByRole('row').length).toBeGreaterThan(3);
-    // Карта свёрнута: живой JS API не грузится, а раскрыли — та же карта групп, что на «Сегодня» и в «Заявках».
+    // Карта над таблицей и развёрнута сразу; живой JS API при этом не грузится (снимок/кнопка «Показать карту»).
     const toggle = screen.getByRole('button', { name: 'Карта групп' });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('region', { name: 'Карта групп' })).not.toBeInTheDocument();
-    await user.click(toggle);
-    await screen.findByRole('region', { name: 'Карта групп' });
-    // Раскрытие блока лимит открытий не тратит: живая карта включается только по «Показать карту».
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(await screen.findByRole('region', { name: 'Карта групп' })).toBeInTheDocument();
+    expect(table.compareDocumentPosition(screen.getByRole('region', { name: 'Карта групп' })) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    // Развёрнутый блок лимит открытий не тратит: живая карта включается только по «Показать карту».
     expect(posts(fetchMock).some((p) => p.path === 'map/loaded')).toBe(false);
   });
 

@@ -173,7 +173,7 @@ describe('старший координатор и общий вход: без �
     const user = userEvent.setup();
     renderAt(<App />, '/?tab=groups');
     await screen.findByRole('table');
-    await user.click(screen.getByRole('button', { name: /^Фильтры/ }));
+    await user.click(screen.getByRole('button', { name: /^Фильтры(?! карты)/ }));
     expect(within(screen.getByRole('dialog', { name: 'Фильтры' })).queryByRole('button', { name: 'Мои группы' })).not.toBeInTheDocument();
   });
 });

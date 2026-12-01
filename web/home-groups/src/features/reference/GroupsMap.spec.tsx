@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { App } from '../../app/App';
@@ -65,8 +65,9 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const BOOT: MapBootstrap = { apiKey: 'demo-map-key', loadsToday: 7, dailyLimit: 100, staticReady: false, snapshot: null };
-const SNAPSHOT = { takenAt: '2026-11-20T09:05:00.000Z', marks: 4, skipped: 0 };
 const groupsFixture = () => fixtureResponse('groups') as { items: GroupItem[] };
+const markersFixture = () => groupsFixture().items.flatMap((g) => g.coords ? [{ id: g.id, lat: g.coords.lat, lon: g.coords.lon }] : []);
+const SNAPSHOT = { takenAt: '2026-11-20T09:05:00.000Z', marks: 0, skipped: 0, center: { lat: 59.9, lon: 30.3 }, zoom: 11, baseOnly: true, markers: markersFixture() };
 const hintOf = (g: GroupItem) => `${g.code}, ${g.leader}`;
 const onMap = (g: GroupItem) => placed.some((p) => p.props.hintContent === hintOf(g));
 
@@ -75,7 +76,7 @@ async function openMap(overrides: Parameters<typeof stubFetchWithFixtures>[0] = 
     me: () => json({ role: 'super' }),
     'map/config': () => json({ ...BOOT, ...boot }),
     'map/loaded': () => json({ ...BOOT, ...boot, loadsToday: 8 }),
-    'map/snapshot': () => json({ ok: true, snapshot: { takenAt: '2026-11-20T10:00:00.000Z', marks: 3, skipped: 0 } }),
+    'map/snapshot': () => json({ ok: true, snapshot: { takenAt: '2026-11-20T10:00:00.000Z', marks: 0, skipped: 0, center: { lat: 59.93, lon: 30.31 }, zoom: 9, baseOnly: true, markers: markersFixture() } }),
     ...overrides,
   });
   renderAt(<App />, '/', client);
@@ -91,6 +92,20 @@ async function goLive(box: HTMLElement) {
 }
 
 describe('«Сегодня»: карта групп', () => {
+  test('первое открытие создаёт снимок само, без загрузки живой карты', async () => {
+    const { box, fetchMock } = await openMap({}, { staticReady: true });
+    await within(box).findByRole('img', { name: 'Снимок карты домашних групп' });
+    expect(posts(fetchMock).find((p) => p.path === 'map/snapshot')?.body).toMatchObject({ baseOnly: true, groupIds: expect.any(Array) });
+    expect(posts(fetchMock).some((p) => p.path === 'map/loaded')).toBe(false);
+    expect(loadMock).not.toHaveBeenCalled();
+  });
+  test('старый снимок со встроенными метками заменяется чистым фоном', async () => {
+    const legacy = { ...SNAPSHOT, baseOnly: false, takenAt: '2026-11-19T09:05:00.000Z' };
+    const { box, fetchMock } = await openMap({}, { staticReady: true, snapshot: legacy });
+    const img = await within(box).findByRole('img', { name: 'Снимок карты домашних групп' });
+    expect(img.getAttribute('src')).toMatch(/10%3A00%3A00/);
+    expect(posts(fetchMock).find((p) => p.path === 'map/snapshot')?.body).toMatchObject({ baseOnly: true });
+  });
   test('после загрузки страницы без снимка карта не грузится сама: кнопка с расходом за сутки, скрипт не запрошен', async () => {
     const { box, fetchMock } = await openMap();
     await within(box).findByRole('button', { name: /Показать карту \(открытий сегодня: 7 из 100\)/ });
@@ -111,17 +126,47 @@ describe('«Сегодня»: карта групп', () => {
     expect(posts(fetchMock).some((p) => p.path === 'map/loaded' || p.path === 'map/snapshot')).toBe(false);
   });
 
-  test('на снимке сменили фильтр — снимок переснимается от того же вида, живая карта не грузится', async () => {
+  test('масштаб снимка меняется без обращения к API', async () => {
+    const user = userEvent.setup();
+    const { box, fetchMock } = await openMap({}, { staticReady: true, snapshot: SNAPSHOT });
+    await within(box).findByRole('img', { name: 'Снимок карты домашних групп' });
+    await user.click(within(box).getByRole('button', { name: 'Увеличить карту' }));
+    expect(within(box).getByText('150%')).toBeInTheDocument();
+    expect(posts(fetchMock).some((p) => p.path === 'map/snapshot' || p.path === 'map/loaded')).toBe(false);
+  });
+  test('если картинка снимка не загрузилась, объясняет ошибку вместо меток на пустом фоне', async () => {
+    const { box } = await openMap({}, { staticReady: true, snapshot: SNAPSHOT });
+    const img = await within(box).findByRole('img', { name: 'Снимок карты домашних групп' });
+    fireEvent.error(img);
+    expect(within(box).getByRole('alert')).toHaveTextContent('Не удалось открыть сохранённый снимок карты');
+    expect(within(box).queryAllByRole('button', { name: /^ДГ-/ })).toHaveLength(0);
+  });
+
+  test('новая группа не появляется на сохранённом снимке до обновления', async () => {
+    const original = groupsFixture();
+    const extra = { ...original.items.find((g) => g.coords && !g.chamber)!, id: 9999, code: 'ДГ-9999', leader: 'Новая группа' };
+    const { box } = await openMap({ groups: () => json({ ...original, items: [...original.items, extra] }) }, { staticReady: true, snapshot: SNAPSHOT });
+    await within(box).findByRole('img', { name: 'Снимок карты домашних групп' });
+    expect(within(box).queryByRole('button', { name: /ДГ-9999/ })).not.toBeInTheDocument();
+  });
+  test('нажатие на метку снимка открывает карточку группы', async () => {
+    const user = userEvent.setup();
+    const { box } = await openMap({}, { staticReady: true, snapshot: SNAPSHOT });
+    const marker = await within(box).findAllByRole('button', { name: /^ДГ-/ });
+    await user.click(marker[0]!);
+    await waitFor(() => expect(currentSearch().get('rec')).toMatch(/^\d+$/));
+  });
+
+  test('на снимке смена фильтра не делает запрос в Яндекс и меняет видимые метки', async () => {
     window.localStorage.setItem(MAP_VIEW_KEY, JSON.stringify({ center: [59.9, 30.3], zoom: 11 }));
     const user = userEvent.setup();
     const { box, fetchMock } = await openMap({}, { staticReady: true, snapshot: SNAPSHOT });
     await within(box).findByRole('img', { name: 'Снимок карты домашних групп' });
     await waitFor(() => expect(within(box).getByText(/На карте групп: [1-9]/)).toBeInTheDocument());
+    const before = within(box).getAllByRole('button', { name: /^ДГ-/ }).length;
     await user.click(within(box).getByRole('checkbox', { name: 'Действующие' }));
-    await waitFor(() => expect(posts(fetchMock).some((p) => p.path === 'map/snapshot')).toBe(true));
-    expect(posts(fetchMock).find((p) => p.path === 'map/snapshot')!.body).toMatchObject({ center: { lat: 59.9, lon: 30.3 }, zoom: 11 });
-    // Ответ сервера — новый снимок: картинка берётся по новому адресу.
-    await waitFor(() => expect(within(box).getByRole('img', { name: 'Снимок карты домашних групп' }).getAttribute('src')).toMatch(/10%3A00%3A00/));
+    expect(within(box).queryAllByRole('button', { name: /^ДГ-/ }).length).toBeLessThan(before);
+    expect(posts(fetchMock).some((p) => p.path === 'map/snapshot')).toBe(false);
     expect(loadMock).not.toHaveBeenCalled();
   });
 
@@ -135,6 +180,12 @@ describe('«Сегодня»: карта групп', () => {
     expect(within(box).queryByRole('img', { name: 'Снимок карты домашних групп' })).toBeNull();
     expect(within(box).getByRole('button', { name: 'Обновить' })).toBeInTheDocument();
     expect(within(box).getByText(/На карте групп: \d+\. Без координат: \d+\./)).toBeInTheDocument();
+  });
+
+  test('живая карта открывается, даже если сохранить новый снимок не удалось', async () => {
+    const { box } = await openMap({ 'map/snapshot': () => json({ error: 'unavailable' }, 503) }, { staticReady: true, snapshot: SNAPSHOT });
+    await goLive(box);
+    expect(within(box).getByRole('alert')).toHaveTextContent('Не удалось сохранить снимок');
   });
 
   test('переходы между вкладками лимит не тратят: вернувшись на «Сегодня», карта живая сразу, без кнопки', async () => {
@@ -265,14 +316,14 @@ describe('«Сегодня»: карта групп', () => {
     expect(created.at(-1)).toMatchObject({ center: [59.8, 30.1], zoom: 13 });
   });
 
-  test('живая карта шлёт серверу вид и номера групп с метками для снимка; без ключа Static API — не шлёт', async () => {
+  test('живая карта сохраняет фон без меток для снимка', async () => {
     const withStatic = await openMap({}, { staticReady: true });
     await goLive(withStatic.box);
     await waitFor(() => expect(posts(withStatic.fetchMock).some((p) => p.path === 'map/snapshot')).toBe(true));
     const sent = posts(withStatic.fetchMock).filter((p) => p.path === 'map/snapshot').at(-1)!.body as { center: unknown; zoom: number; groupIds: number[] };
-    expect(sent.center).toEqual({ lat: 59.9, lon: 30.3 });
-    expect(sent.zoom).toBe(10);
-    expect(sent.groupIds).toHaveLength(placed.length);
+    expect(sent.center).toEqual({ lat: 59.93, lon: 30.31 });
+    expect(sent.zoom).toBe(9);
+    expect(sent.groupIds.length).toBeGreaterThan(0);
   });
 
   test('без ключа Static API снимок не запрашивается', async () => {
@@ -302,7 +353,7 @@ describe('«Сегодня»: карта групп', () => {
 });
 
 describe('«Заявки»: карта в сворачиваемом блоке', () => {
-  test('блок свёрнут; раскрыли — та же карта со свежими данными групп, даже если список групп только что загружен', async () => {
+  test('блок свёрнут; раскрытие использует снимок и не обновляет данные групп', async () => {
     const fetchMock = stubFetchWithFixtures({ me: () => json({ role: 'super' }), 'map/config': () => json(BOOT) });
     const user = userEvent.setup();
     // Сначала «Сегодня»: группы уже в кэше и свежие, сами по себе они не перечитаются.
@@ -316,7 +367,7 @@ describe('«Заявки»: карта в сворачиваемом блоке'
     const before = getsOf(fetchMock, 'groups');
     await user.click(toggle);
     const box = await screen.findByRole('region', { name: 'Карта групп' });
-    await waitFor(() => expect(getsOf(fetchMock, 'groups')).toBeGreaterThan(before));
+    expect(getsOf(fetchMock, 'groups')).toBe(before);
     expect(within(box).getByRole('checkbox', { name: 'Не направлять' })).toBeInTheDocument();
   });
 

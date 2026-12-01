@@ -22,12 +22,18 @@ const OFF_MAP: ReadonlySet<string> = new Set(['Закрыта', 'Аннулир�
 
 type Failure = { ok: false; error: ActionError['error']; message: string };
 
+/** Старый снимок не должен раскрыть группу, которая стала камерной или исчезла из доступного списка. */
+export function filterSnapshotMarkers(snapshot: MapSnapshotMeta, groups: readonly GroupItem[]): MapSnapshotMeta {
+  const allowed = new Set(groups.filter((g) => !g.chamber && g.coords != null).map((g) => g.id));
+  return { ...snapshot, ...(snapshot.markers ? { markers: snapshot.markers.filter((m) => allowed.has(m.id)) } : {}) };
+}
+
 /** Цвет метки как на живой карте: «не направлять» — серая, потенциальная — оранжевая, остальные — синие. */
 const markStyle = (g: GroupItem): string => (g.doNotRefer ? 'pm2grm' : g.status === 'Потенциальная' ? 'pm2orm' : 'pm2blm');
 /** Шесть знаков после запятой — это десятки сантиметров: точнее, чем отдаёт геокодер, не нужно. */
 const num = (x: number): string => String(Number(x.toFixed(6)));
 
-interface View { lat: number; lon: number; zoom: number; groupIds: number[] }
+interface View { lat: number; lon: number; zoom: number; groupIds: number[]; baseOnly: boolean }
 
 function parseBody(body: unknown): View | null {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
@@ -41,7 +47,8 @@ function parseBody(body: unknown): View | null {
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 85 || Math.abs(lon) > 180) return null;
   if (!Number.isFinite(zoom) || zoom < 0 || zoom > 21) return null;
   if (!Array.isArray(ids) || ids.length > 5000 || !ids.every((id) => Number.isSafeInteger(id))) return null;
-  return { lat, lon, zoom: Math.round(zoom), groupIds: ids as number[] };
+  if (b['baseOnly'] !== undefined && typeof b['baseOnly'] !== 'boolean') return null;
+  return { lat, lon, zoom: Math.round(zoom), groupIds: ids as number[], baseOnly: b['baseOnly'] === true };
 }
 
 export function createMapSnapshots(deps: {
@@ -53,7 +60,12 @@ export function createMapSnapshots(deps: {
 }) {
   const now = deps.now ?? (() => new Date());
   const fetchImage = deps.fetchImage ?? fetchPng;
-  const metaOf = (r: { takenAt: Date; marks: number; skipped: number }): MapSnapshotMeta => ({ takenAt: r.takenAt.toISOString(), marks: r.marks, skipped: r.skipped });
+  const metaOf = (r: { takenAt: Date; marks: number; skipped: number; params: string; markers: { id: number; lat: number; lon: number }[] | null }): MapSnapshotMeta => {
+    const params = new URLSearchParams(r.params);
+    const [lon, lat] = (params.get('ll') ?? '').split(',').map(Number);
+    const zoom = Number(params.get('z'));
+    return { takenAt: r.takenAt.toISOString(), marks: r.marks, skipped: r.skipped, ...(Number.isFinite(lat) && Number.isFinite(lon) && Number.isFinite(zoom) ? { center: { lat: lat!, lon: lon! }, zoom } : {}), baseOnly: !params.has('pt') && r.markers !== null, ...(r.markers ? { markers: r.markers } : {}) };
+  };
 
   return {
     async meta(viewer: string): Promise<MapSnapshotMeta | null> {
@@ -77,14 +89,22 @@ export function createMapSnapshots(deps: {
       const marks = wanted
         .map((id) => byId.get(id))
         .filter((g): g is GroupItem => g !== undefined && !g.chamber && g.coords !== null && !OFF_MAP.has(g.status));
-      const shown = marks.slice(0, STATIC_MAX_MARKS);
+      const shown = view.baseOnly ? [] : marks.slice(0, STATIC_MAX_MARKS);
+      const markers = view.baseOnly ? marks.map((g) => ({ id: g.id, lat: g.coords!.lat, lon: g.coords!.lon })) : null;
       const params = new URLSearchParams({ lang: 'ru_RU', ll: `${num(view.lon)},${num(view.lat)}`, z: String(view.zoom), size: SIZE });
       if (shown.length > 0) params.set('pt', shown.map((g) => `${num(g.coords!.lon)},${num(g.coords!.lat)},${markStyle(g)}`).join('~'));
       // Ключ в сравнение не входит: смена ключа не повод перезапрашивать ту же картинку.
       const signature = params.toString();
 
       const old = await deps.repo.get(viewer);
-      if (old && old.params === signature) return { ok: true, snapshot: metaOf(old) };
+      if (old && old.params === signature) {
+        if (view.baseOnly && JSON.stringify(old.markers) !== JSON.stringify(markers)) {
+          const updated = { ...old, markers, marks: markers!.length, skipped: 0, takenAt: now() };
+          await deps.repo.put(viewer, updated);
+          return { ok: true, snapshot: metaOf(updated) };
+        }
+        return { ok: true, snapshot: metaOf(old) };
+      }
 
       let png: Buffer;
       try {
@@ -93,7 +113,7 @@ export function createMapSnapshots(deps: {
         // Текст ответа Яндекса не показываем: в нём бывает ключ. Прежний снимок остаётся.
         return { ok: false, error: 'unavailable', message: 'Яндекс не отдал снимок карты. Проверьте ключ Static API в «Настройки → Карта».' };
       }
-      const row = { params: signature, png, marks: shown.length, skipped: marks.length - shown.length, takenAt: now() };
+      const row = { params: signature, png, marks: view.baseOnly ? marks.length : shown.length, skipped: view.baseOnly ? 0 : marks.length - shown.length, takenAt: now(), markers };
       await deps.repo.put(viewer, row);
       return { ok: true, snapshot: metaOf(row) };
     },

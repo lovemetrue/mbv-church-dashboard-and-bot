@@ -2,7 +2,7 @@ import type { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { MapSnapshotRepo } from '../src/db/repos/mapSnapshots.repo.js';
 import type { GroupItem } from '../src/home-groups/contracts.js';
-import { createMapSnapshots, STATIC_MAX_MARKS } from '../src/home-groups/mapSnapshot.js';
+import { createMapSnapshots, filterSnapshotMarkers, STATIC_MAX_MARKS } from '../src/home-groups/mapSnapshot.js';
 import { setupTestDb, truncateAll } from './helpers/testDb.js';
 
 let db: Pool;
@@ -34,6 +34,31 @@ function make(opts: { key?: string | null; fail?: boolean; now?: Date } = {}) {
 const body = (groupIds: number[], patch: Record<string, unknown> = {}) => ({ center: { lat: 59.93, lon: 30.31 }, zoom: 11, groupIds, ...patch });
 
 describe('снимок карты (Static API)', () => {
+  test('снимок без меток содержит координаты и масштаб для отрисовки меток браузером', async () => {
+    const { snapshots, urls } = make();
+    const out = await snapshots.take('admin', body([1], { baseOnly: true }), [group(1)]);
+    expect(out).toMatchObject({ ok: true, snapshot: { center: { lat: 59.93, lon: 30.31 }, zoom: 11, baseOnly: true, markers: [{ id: 1, lat: expect.closeTo(59.901), lon: expect.closeTo(30.301) }] } });
+    expect(new URL(urls[0]!).searchParams.has('pt')).toBe(false);
+    expect(await snapshots.meta('admin')).toMatchObject({ center: { lat: 59.93, lon: 30.31 }, zoom: 11, baseOnly: true });
+  });
+
+  test('состав снимка хранится до обновления; при обновлении данных фон повторно не запрашивается', async () => {
+    const first = make();
+    await first.snapshots.take('admin', body([1], { baseOnly: true }), [group(1), group(2)]);
+    expect((await first.snapshots.meta('admin'))?.markers?.map((m) => m.id)).toEqual([1]);
+    const later = make({ now: new Date('2026-11-20T10:00:00Z') });
+    expect((await later.snapshots.meta('admin'))?.markers?.[0]?.lat).toBeCloseTo(59.901);
+    const next = await later.snapshots.take('admin', body([1, 2], { baseOnly: true }), [group(1, { coords: { lat: 59.8, lon: 30.2 } }), group(2)]);
+    expect(next).toMatchObject({ ok: true, snapshot: { markers: [{ id: 1 }, { id: 2 }] } });
+    expect(later.urls).toHaveLength(0);
+    expect((await later.snapshots.meta('admin'))?.markers?.map((m) => m.id)).toEqual([1, 2]);
+    expect((await later.snapshots.meta('admin'))?.markers?.[0]?.lat).toBe(59.8);
+  });
+
+  test('после отзыва доступа снимок не возвращает сохранённые координаты камерных и удалённых групп', () => {
+    const snapshot = { takenAt: '2026-11-20T09:00:00.000Z', marks: 3, skipped: 0, markers: [1, 2, 3].map((id) => ({ id, lat: 59.9, lon: 30.3 })) };
+    expect(filterSnapshotMarkers(snapshot, [group(1), group(2, { chamber: true })]).markers?.map((m) => m.id)).toEqual([1]);
+  });
   test('снимок строится по центру, масштабу и меткам видимых групп; камерные, закрытые и без координат на него не попадают', async () => {
     const { snapshots, urls } = make();
     const groups = [

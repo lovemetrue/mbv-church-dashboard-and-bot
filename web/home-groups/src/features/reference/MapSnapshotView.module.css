@@ -1,0 +1,11 @@
+.box { position: relative; max-width: 650px; margin-top: 12px; }
+.controls { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.controls button { width: 32px; height: 30px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); cursor: pointer; }
+.viewport { overflow: auto; width: 100%; aspect-ratio: 650 / 450; border: 1px solid var(--line-soft); border-radius: var(--radius-lg); }
+.image { position: relative; line-height: 0; }
+.image img { width: 100%; height: auto; display: block; }
+.marker { position: absolute; width: 16px; height: 16px; padding: 0; border: 2px solid white; border-radius: 50%; transform: translate(-50%, -50%); cursor: pointer; box-shadow: 0 1px 3px #0008; }
+.blue { background: #2864bc; }
+.orange { background: #e68b27; }
+.gray { background: #777; }
+.hint { color: var(--muted); font-size: 12px; }

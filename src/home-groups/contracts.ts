@@ -727,7 +727,8 @@ export interface MapConfigView {
 export interface MapConfigBody { apiKey?: string | null; staticKey?: string | null }
 
 /** Снимок карты входа: когда сделан и сколько меток на нём; `skipped` — не поместились в лимит меток Static API. */
-export interface MapSnapshotMeta { takenAt: string; marks: number; skipped: number }
+export interface MapSnapshotMarker { id: number; lat: number; lon: number }
+export interface MapSnapshotMeta { takenAt: string; marks: number; skipped: number; center?: { lat: number; lon: number }; zoom?: number; baseOnly?: boolean; markers?: MapSnapshotMarker[] }
 
 /**
  * Что нужно странице, чтобы показать карту: ключ JS API (он и так уходит в браузер, ограничьте его по адресу сайта в
@@ -743,7 +744,7 @@ export interface MapBootstrap {
 }
 
 /** Тело `POST /map/snapshot`: вид карты и группы, чьи метки на ней сейчас. Координаты сервер берёт свои. */
-export interface MapSnapshotBody { center: { lat: number; lon: number }; zoom: number; groupIds: number[] }
+export interface MapSnapshotBody { center: { lat: number; lon: number }; zoom: number; groupIds: number[]; baseOnly?: boolean }
 
 /** Ответ `POST /map/snapshot`: снимок сделан (или прежний подошёл). */
 export interface MapSnapshotOk { ok: true; snapshot: MapSnapshotMeta }

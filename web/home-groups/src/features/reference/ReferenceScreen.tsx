@@ -139,7 +139,7 @@ export function GroupsWorkplace() {
       renderCard={(g, close) => <GroupCard g={g} onClose={close} />}
       extra={
         <Collapsible title={ru.reference.map.title} className={styles.mapBlock}>
-          <GroupsMap freshOnOpen />
+          <GroupsMap />
         </Collapsible>
       }
     />
@@ -151,7 +151,7 @@ interface EntityViewProps<T> {
   query: UseQueryResult<unknown>;
   items: readonly T[] | undefined;
   renderCard: (item: T, close: () => void) => React.ReactNode;
-  /** Блок под таблицей (у групп — карта). */
+  /** Блок над таблицей (у групп — карта). */
   extra?: React.ReactNode;
   /** Кнопки справа в строке инструментов (у координаторов — «Добавить координатора»). */
   actions?: React.ReactNode;
@@ -255,6 +255,7 @@ function EntityView<T>({ config, query, items, renderCard, extra, actions }: Ent
         </ul>
       )}
 
+      {extra}
       <ReferenceTable
         label={config.label}
         columns={config.columns.filter((c) => columns.includes(c))}
@@ -267,7 +268,6 @@ function EntityView<T>({ config, query, items, renderCard, extra, actions }: Ent
         onSort={sortBy}
         onSelect={nav.openRecord}
       />
-      {extra}
       {selected && renderCard(selected, nav.closeRecord)}
     </>
   );

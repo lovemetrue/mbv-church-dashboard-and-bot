@@ -134,7 +134,7 @@ function WaitingContent({
         <RequestFilterChips filters={rf.filters} onChange={rf.set} />
         {/* Та же карта, что на «Сегодня»: свёрнута, а раскрыли — берёт свежие данные групп. */}
         <Collapsible title={ru.requests.mapBlock} className={styles.mapBlock}>
-          <GroupsMap freshOnOpen />
+          <GroupsMap />
         </Collapsible>
         {canChange && <BulkPanel bulk={bulk} visibleCount={visible.length} />}
         {visible.length ? (

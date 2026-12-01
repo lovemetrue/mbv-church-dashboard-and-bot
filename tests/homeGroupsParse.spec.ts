@@ -226,7 +226,9 @@ describe('категории возраста группы', () => {
 
   test('диапазоны для подбора: у каждой пятилетки свой, а неизвестный возраст — пустой список', () => {
     expect(parseGroupAgeRanges('21-25, 56-60')).toEqual([[21, 25], [56, 60]]);
-    expect(parseGroupAgeRanges('35-50')).toEqual([[36, 40], [41, 45], [46, 50]]);
+    expect(parseGroupAgeRanges('35-50')).toEqual([[35, 50]]);
+    expect(parseGroupAgeRanges('45-65')).toEqual([[45, 65]]);
+    expect(parseGroupAgeRanges('45+')).toEqual([[45, 120]]);
     expect(parseGroupAgeRanges('любой')).toEqual([]);
     expect(parseGroupAgeRanges(null)).toEqual([]);
   });

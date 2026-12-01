@@ -363,10 +363,8 @@ describe('«+ Создать»: группа', () => {
     expect(days).toHaveAccessibleDescription(/одно для всех дней/);
     await user.click(within(days).getByRole('checkbox', { name: 'Чт' }));
     await user.click(within(days).getByRole('checkbox', { name: 'Вт' }));
-    // Возраст — галочками, категорий бывает несколько.
-    const ages = within(dialog).getByRole('group', { name: 'Возраст' });
-    await user.click(within(ages).getByRole('checkbox', { name: '40-55' }));
-    await user.click(within(ages).getByRole('checkbox', { name: '25-40' }));
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Возраст от' }), '25');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Возраст до' }), '55');
     await user.type(within(dialog).getByRole('textbox', { name: 'Время' }), '19:00');
     await user.type(within(dialog).getByRole('textbox', { name: 'Сколько человек' }), '8');
     await user.type(within(dialog).getByRole('textbox', { name: 'Мест в группе' }), '5');
@@ -382,7 +380,7 @@ describe('«+ Создать»: группа', () => {
           leader: 'Ольга Крылова',
           direction: 'Молодёжное служение',
           status: 'Функционирует',
-          age: '25-40, 40-55',
+          age: '25-55',
           day: 'Вт, Чт',
           time: '19:00',
           people: '8',

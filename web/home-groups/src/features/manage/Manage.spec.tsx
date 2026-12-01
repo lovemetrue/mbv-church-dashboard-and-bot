@@ -216,11 +216,8 @@ describe('правка группы', () => {
     });
     const user = userEvent.setup();
     const { dialog } = await openGroupEdit(user, 1);
-    // Возраст — галочками, категорий бывает несколько.
-    const ages = within(dialog).getByRole('group', { name: 'Возраст' });
-    expect(within(ages).getByRole('checkbox', { name: '25-40' })).toBeChecked();
-    expect(within(ages).getByRole('checkbox', { name: '40-55' })).toBeChecked();
-    expect(within(ages).getByRole('checkbox', { name: '18-25' })).not.toBeChecked();
+    expect(within(dialog).getByRole('combobox', { name: 'Возраст от' })).toHaveValue('25');
+    expect(within(dialog).getByRole('combobox', { name: 'Возраст до' })).toHaveValue('55');
     expect(within(dialog).getByRole('textbox', { name: 'Обучение' })).toHaveValue('Нет');
     expect(within(dialog).queryByRole('combobox', { name: 'Приём новых' })).not.toBeInTheDocument();
     expect(within(dialog).queryByRole('textbox', { name: '№ в реестре' })).not.toBeInTheDocument();

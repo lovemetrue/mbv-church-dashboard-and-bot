@@ -3,6 +3,7 @@ import { autoPlace, type Locate } from './locate.js';
 import { ALL_DISTRICTS, ALL_GROUP_STATUSES, COMPOSITIONS, groupCode } from '../core/groups.js';
 import { allChurchOptions } from '../core/churches.js';
 import { GROUP_AGE_BUCKETS } from '../core/texts.js';
+import { validGroupAge } from './groupAge.js';
 import type { AuditRepo } from '../db/repos/audit.repo.js';
 import type { CoordinatorsRepo } from '../db/repos/coordinators.repo.js';
 import type { TeamRolesRepo } from '../db/repos/teamRoles.repo.js';
@@ -112,6 +113,7 @@ export function createRecordCreator(deps: {
     async group(body: unknown, actor: string): Promise<CreateOutcome> {
       const form = fieldsToForm(body);
       if (typeof form === 'string') return bad(form);
+      if (!validGroupAge(form.get('age'))) return bad('Укажите один диапазон возраста, например 21-45 или 45+.');
       // Ведущий из «Людей» — любой человек, в том числе уже ведущий другую группу. ФИО от руки для него не вписывают:
       // имя группы возьмём из его карточки, когда остальная форма пройдёт проверку (иначе отказ оставил бы карточку,
       // заведённую человеку из заявки).

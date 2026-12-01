@@ -121,6 +121,7 @@ export const groupsConfig: EntityConfig<GroupItem> = {
     Адрес: g.address,
     // Категории возраста — для отбора по ним; неразборчивое («любой») — как записано.
     Возраст: g.ages.length > 0 ? g.ages.join(', ') : g.ageText,
+    _ageDisplay: g.ageText,
     Когда: g.whenText,
     День: g.days.join(', ') || null,
     Время: g.slot,

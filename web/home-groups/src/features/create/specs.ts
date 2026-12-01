@@ -14,7 +14,7 @@ export interface FieldSpec {
    * checkbox — уходит «1», когда отмечен; multi — несколько галочек, одной строкой через запятую (см. `toggleInList`);
    * person — человек из «Людей» (поиск и «+ Новый человек», как у ведущего в правке группы), уходит ключом «u12»/«p7».
    */
-  kind: 'text' | 'date' | 'textarea' | 'select' | 'checkbox' | 'multi' | 'person';
+  kind: 'text' | 'date' | 'textarea' | 'select' | 'checkbox' | 'multi' | 'person' | 'ageRange';
   required?: boolean;
   /** Для select и multi. */
   options?: Option[];
@@ -178,8 +178,8 @@ export function groupSpec(meta: FormMeta): FormSpec {
     { name: 'phone', label: t.phone, kind: 'text', inputMode: 'tel', autoComplete: 'off', showWhen: noLeaderPicked },
     { name: 'coLeader', label: t.coLeader, kind: 'text', autoComplete: 'off' },
     { name: 'coLeaderPhone', label: t.coLeaderPhone, kind: 'text', inputMode: 'tel', autoComplete: 'off' },
-    // Возраст и дни — галочками: у группы бывает несколько категорий возраста и несколько дней встреч (время одно).
-    { name: 'age', label: t.age, kind: 'multi', wide: true, options: opts(meta.ageGroups), hint: ru.create.groupAgeHint },
+    // Возраст — единый диапазон; дней встреч может быть несколько, время одно.
+    { name: 'age', label: t.age, kind: 'ageRange', wide: true },
     { name: 'composition', label: t.composition, kind: 'multi', wide: true, options: opts(meta.compositions) },
     { name: 'day', label: t.day, kind: 'multi', wide: true, options: opts(ru.create.days), hint: ru.create.groupDaysHint },
     { name: 'time', label: t.time, kind: 'text', placeholder: ru.create.timePlaceholder, autoComplete: 'off' },

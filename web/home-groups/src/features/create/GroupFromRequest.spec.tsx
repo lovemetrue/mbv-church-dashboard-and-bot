@@ -43,7 +43,8 @@ describe('«Создать группу по заявке»', () => {
     expect(within(dialog).queryByRole('combobox', { name: 'Район' })).not.toBeInTheDocument();
     expect(within(dialog).getByRole('combobox', { name: 'Статус' })).toHaveValue('Потенциальная');
     expect(within(within(dialog).getByRole('group', { name: 'Дни встреч' })).getByRole('checkbox', { name: 'Ср' })).toBeChecked();
-    expect(within(within(dialog).getByRole('group', { name: 'Возраст' })).getByRole('checkbox', { name: '25-40' })).toBeChecked();
+    expect(within(dialog).getByRole('combobox', { name: 'Возраст от' })).toHaveValue('25');
+    expect(within(dialog).getByRole('combobox', { name: 'Возраст до' })).toHaveValue('40');
     // Направления в черновике нет: форма ставит первое из справочника, как у любой новой группы.
     expect(within(dialog).getByRole('combobox', { name: 'Направление' })).toHaveValue('Основное служение');
     // Ведущий уже известен — это человек из заявки, выбирать из зарегистрированных незачем.

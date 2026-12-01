@@ -6,6 +6,7 @@ import { PersonField } from '../manage/PersonField';
 import styles from './Create.module.css';
 import type { FieldSpec, FormSpec } from './specs';
 import { useCreateRecord, type CreatePath } from './useCreateRecord';
+import { AgeRangeField, ageBounds } from '../../shared/AgeRangeField';
 
 /** Что вернул сервер: у регистрации участника есть ещё номер регистрации. */
 export interface CreatedRecord {
@@ -82,7 +83,10 @@ export function RecordForm({ spec, path, submitLabel, busyLabel, onClose, onCrea
     const fields: Record<string, string> = { ...spec.hidden };
     for (const f of all) {
       const v = (values[f.name] ?? '').trim();
-      if (v) fields[f.name] = v;
+      if (v) {
+        const range = f.kind === 'ageRange' ? ageBounds(v) : null;
+        fields[f.name] = range ? (range[1] === 120 ? `${range[0]}+` : `${range[0]}-${range[1]}`) : v;
+      }
     }
     setServerError(null);
     const result = await submit(fields);
@@ -109,6 +113,8 @@ export function RecordForm({ spec, path, submitLabel, busyLabel, onClose, onCrea
     const setRef = (el: Control | null) => {
       refs.current[f.name] = el;
     };
+
+    if (f.kind === 'ageRange') return <div key={f.name} className={styles.fieldWide}><AgeRangeField value={values[f.name] ?? ''} disabled={busy} onChange={(value) => change(f.name, value)} /></div>;
 
     if (f.kind === 'checkbox') {
       return (

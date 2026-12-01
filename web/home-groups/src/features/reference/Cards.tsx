@@ -59,7 +59,7 @@ export function groupDataRows(g: GroupItem, openPerson?: (key: string) => void):
         </span>
       ),
     },
-    { label: 'Возраст', value: orNone(g.ageText) },
+    { label: 'Возраст', value: orNone(displayAge(g.ageText)) },
     { label: 'Когда', value: g.whenText ?? <Pill tone="human">{ru.reference.notSpecified}</Pill> },
     // Ответ ведущего на досылку сам в группу не переносится: координатор сверяет его с «Когда» и адресом и правит группу.
     ...(g.leaderAnswer
@@ -401,3 +401,4 @@ export function CoordinatorCard({ c, onClose }: { c: CoordinatorItem; onClose: (
     </Drawer>
   );
 }
+import { displayAge } from '../../shared/AgeRangeField';

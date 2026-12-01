@@ -5,6 +5,7 @@ import type { StrangeMark } from '@contracts';
 import { EmptyState, GroupMarks, StrangeBadge, TableScroll } from '../../shared/ui';
 import { displayCell } from './config';
 import styles from './Reference.module.css';
+import { displayAge } from '../../shared/AgeRangeField';
 
 interface ReferenceTableProps {
   label: string;
@@ -23,7 +24,7 @@ interface ReferenceTableProps {
 const LEADER_TITLE_FROM = 20;
 
 function Cell({ column, value, row }: { column: string; value: Row[string]; row: Row }) {
-  const text = displayCell(column, value ?? null);
+  const text = column === 'Возраст' && typeof row['_ageDisplay'] === 'string' ? displayAge(row['_ageDisplay']) : displayCell(column, value ?? null);
   if (text === '') return <span className={styles.empty}>{ru.reference.emptyDash}</span>;
   const placedNew = column === 'Места' ? Number(row['_placedNew'] ?? 0) : 0;
   if (placedNew > 0) {

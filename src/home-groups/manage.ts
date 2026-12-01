@@ -1,4 +1,5 @@
 import { parseCoordinatorForm, parseGroupForm } from '../dashboard/forms.js';
+import { validGroupAge } from './groupAge.js';
 import type { AuditRepo } from '../db/repos/audit.repo.js';
 import { CoordinatorTakenError, type CoordinatorPersonRef, type CoordinatorsRepo, type RoleRef } from '../db/repos/coordinators.repo.js';
 import type { TeamRolesRepo } from '../db/repos/teamRoles.repo.js';
@@ -152,6 +153,7 @@ export function createManager(deps: {
       const unknown = [...given.keys()].filter((k) => !(GROUP_EDITABLE as readonly string[]).includes(k));
       if (unknown.length > 0) return fail('bad_request', `Поле «${unknown[0]!.slice(0, 40)}» здесь менять нельзя.`);
       if (given.size === 0) return fail('bad_request', 'Нечего менять.');
+      if (given.has('age') && !validGroupAge(given.get('age'))) return fail('bad_request', 'Укажите один диапазон возраста, например 21-45 или 45+.');
 
       const links: { leader?: LinkRef | null; coLeader?: LinkRef | null } = {};
       for (const k of GROUP_LINKS) {

@@ -129,11 +129,20 @@ export function groupAgeCategories(text: string | null | undefined): string[] {
   return GROUP_AGE_BUCKETS.filter((a) => picked.has(a));
 }
 
-/** Диапазоны возраста группы для подбора — по одному на категорию; пустой список — возраст неизвестен. */
+/** Для подбора сохраняем точные включительные границы каждого записанного диапазона. */
 export function parseGroupAgeRanges(text: string | null | undefined): [number, number][] {
-  return groupAgeCategories(text).flatMap((c) => {
-    const range = ageRange(c);
+  return (text ?? '').split(',').flatMap((part) => {
+    const range = ageRange(part.trim());
     return range ? [range] : [];
+  });
+}
+
+/** Пятилетки для фильтра: граничные возраста тоже входят в записанный диапазон. */
+export function groupAgeFilterCategories(text: string | null | undefined): string[] {
+  const ranges = parseGroupAgeRanges(text);
+  return GROUP_AGE_BUCKETS.filter((_, i) => {
+    const [lo, hi] = GROUP_AGE_RANGES[i]!;
+    return ranges.some(([from, to]) => from <= hi && lo <= to);
   });
 }
 

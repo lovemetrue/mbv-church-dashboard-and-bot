@@ -8,6 +8,7 @@ import { blankRequired, changedFields, type EditField, type EditSpec } from './e
 import styles from './Manage.module.css';
 import { PersonField } from './PersonField';
 import { useManageAction } from './useManage';
+import { AgeRangeField } from '../../shared/AgeRangeField';
 
 interface EditFormProps {
   spec: EditSpec;
@@ -139,6 +140,8 @@ export function EditForm({ spec: given, path, onClose, onSaved, onBusyChange, re
         {f.hint}
       </p>
     );
+
+    if (f.kind === 'ageRange') return <div key={f.name} className={styles.fieldWide}><AgeRangeField value={values[f.name] ?? ''} disabled={busy} onChange={(value) => change(f.name, value)} /></div>;
 
     if (f.kind === 'checkbox') {
       return (

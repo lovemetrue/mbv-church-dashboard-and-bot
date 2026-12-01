@@ -22,6 +22,7 @@ import { CoordinatorDialog } from '../create/CreateDialog';
 import { Button, Chip, Collapsible, ErrorState, LoadingState, Popover } from '../../shared/ui';
 import { CoordinatorCard, GroupCard, PersonCard } from './Cards';
 import { GroupsMap } from './GroupsMap';
+import { displayAge } from '../../shared/AgeRangeField';
 import { coordinatorsConfig, groupsConfig, myGroupsPreset, peopleConfig, type EntityConfig } from './config';
 import { FilterPanel, filterChipLabel } from './FilterPanel';
 import { ReferenceTable } from './ReferenceTable';
@@ -193,7 +194,7 @@ function EntityView<T>({ config, query, items, renderCard, extra, actions }: Ent
     downloadCsv(
       `${config.id}-${date}.csv`,
       // Запись, попавшая в несколько групп поля-списка, в выгрузке — одной строкой.
-      toCsv(cols, [...new Set(groups.flatMap((g) => g.rows))].map((r) => cols.map((c) => r[c] ?? null))),
+      toCsv(cols, [...new Set(groups.flatMap((g) => g.rows))].map((r) => cols.map((c) => c === 'Возраст' && typeof r['_ageDisplay'] === 'string' ? displayAge(r['_ageDisplay']) : r[c] ?? null))),
     );
   };
 

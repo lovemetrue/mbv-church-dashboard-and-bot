@@ -13,7 +13,7 @@ export interface EditField {
    * multi — несколько галочек, значение одной строкой через запятую (см. `toggleInList`).
    * person — человек из «Людей» поиском по ФИО или телефону; значение — его ключ («u12», «p7»), пустое — не выбран.
    */
-  kind: 'text' | 'select' | 'textarea' | 'date' | 'checkbox' | 'multi' | 'person';
+  kind: 'text' | 'select' | 'textarea' | 'date' | 'checkbox' | 'multi' | 'person' | 'ageRange';
   /** Пустое значение недопустимо: сервер всё равно отказал бы, поэтому «Сохранить» не включается. */
   required?: boolean;
   /** Для select и multi. */
@@ -186,8 +186,8 @@ function groupEditFields(g: GroupItem, meta: FormMeta): EditSpec {
         hint: `${m.group.now(g.whenText ?? m.group.notSpecified)} ${keep}`,
       },
       { name: 'composition', label: t.composition, kind: 'multi', wide: true, options: optionsWithPicked(meta.compositions, g.composition ?? '') },
-      // Категорий возраста бывает несколько; старый диапазон («35-50») сервер уже разложил на категории (`ages`).
-      { name: 'age', label: t.age, kind: 'multi', wide: true, options: meta.ageGroups, hint: ru.create.groupAgeHint },
+      // Несмежные старые значения не меняем, пока координатор сам не выберет границы.
+      { name: 'age', label: t.age, kind: 'ageRange', wide: true },
       { name: 'coordinator', label: t.coordinator, kind: 'select', options: withCurrent(meta.coordinators, g.coordinator) },
       { name: 'feedbackAt', label: t.feedbackAt, kind: 'date', hint: `${feedbackNow(g.verifiedDaysAgo)} ${keep}` },
       { name: 'openedOn', label: t.openedOn, kind: 'date', hint: m.group.openedOnHint },
@@ -222,7 +222,7 @@ function groupEditFields(g: GroupItem, meta: FormMeta): EditSpec {
       day: g.days.join(', '),
       time: '',
       composition: g.composition ?? '',
-      age: g.ages.join(', '),
+      age: g.ageText ?? '',
       training: g.training ?? '',
       checked: g.checked ? '1' : '',
       campaignRegistered: g.campaignRegistered ? '1' : '',

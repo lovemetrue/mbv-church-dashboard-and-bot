@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { parseGroupAgeRanges } from '../src/home-groups/plan/parse.js';
 import { DEFAULT_SETTINGS, DISTRICT_WEIGHT } from '../src/home-groups/plan/settings.js';
 import { NEIGHBORS } from '../src/home-groups/plan/geo.js';
 import { bucketOf, buildPlan, exclusionReason, fitGroup, match, scoreProspect } from '../src/home-groups/plan/engine.js';
@@ -102,6 +103,12 @@ describe('жёсткие отсевы группы для заявки', () => {
     expect(exclusionReason(request({ ageRange: [25, 35] }), group({ ageRanges: [[36, 50]] }), SETTINGS)).toMatch(/возраст/);
     expect(exclusionReason(request({ ageRange: [25, 35] }), group({ ageRanges: [[35, 50]] }), SETTINGS)).toBeNull();
     expect(exclusionReason(request({ ageRange: [18, 24] }), group({ ageRanges: [[25, 35]] }), SETTINGS)).toMatch(/возраст/);
+  });
+
+  test('возраст 45 и 65 входит в диапазон группы 45–65, 44 и 66 — нет', () => {
+    const g = group({ ageRanges: parseGroupAgeRanges('45-65') });
+    for (const age of [45, 65]) expect(exclusionReason(request({ ageRange: [age, age] }), g, SETTINGS)).toBeNull();
+    for (const age of [44, 66]) expect(exclusionReason(request({ ageRange: [age, age] }), g, SETTINGS)).toMatch(/возраст/);
   });
 
   test('у группы несколько категорий возраста: подходит любая из них, а промежуток между ними — нет', () => {

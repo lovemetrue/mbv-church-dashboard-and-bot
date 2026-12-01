@@ -6,7 +6,7 @@ import type { RestorableProposal } from '../../db/repos/placement.repo.js';
 import { groupTakesPeople } from '../plan/engine.js';
 import { diffSnapshots, inputSnapshot, type InputSnapshot } from '../plan/signature.js';
 import { streetName } from '../plan/street.js';
-import { groupAgeCategories } from '../plan/parse.js';
+import { groupAgeFilterCategories } from '../plan/parse.js';
 import { addressKey } from '../geocode.js';
 import { gistOf } from '../reconcile/gist.js';
 import { reconcileOf } from '../reconcile/plan.js';
@@ -566,7 +566,7 @@ export function buildViewsWithPlan(
       ].filter(Boolean).join('. ') + '.',
       ...(phone ? { phone } : {}),
       ...(lead.district && DISTRICT_SET.has(lead.district) ? { district: lead.district } : {}),
-      ...(age && AGE_SET.has(age) ? { age: groupAgeCategories(age).join(', ') } : {}),
+      ...(age && AGE_SET.has(age) ? { age } : {}),
       ...(lead.street ? { address: lead.street } : {}),
       ...(lead.days.length === 1 ? { day: lead.days[0]! } : {}),
     };
@@ -1105,7 +1105,7 @@ export function buildViewsWithPlan(
       coLeaderPhone: linkedPhone(g.co_leader_user_id, g.co_leader_person_id) ?? nonBlank(formatPhone(nonBlank(g.co_leader_phone))),
       address: nonBlank(g.address),
       ageText: nonBlank(g.age),
-      ages: groupAgeCategories(g.age),
+      ages: groupAgeFilterCategories(g.age),
       days: [...p.days],
       slot: p.slot,
       status: g.status,

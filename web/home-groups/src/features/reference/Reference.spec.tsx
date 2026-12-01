@@ -44,6 +44,14 @@ describe('«Справочник»: конфигурация', () => {
 });
 
 describe('«Справочник»: экран', () => {
+  test('у проверенной группы в списке видно, сколько дней прошло после проверки', async () => {
+    stubFetchWithFixtures({ groups: () => json(groupsWith(1, { checked: true, verifiedDaysAgo: 5 })) });
+    renderAt(<App />, '/?tab=reference');
+    const table = await screen.findByRole('table');
+    const code = buildGroups().items.find((g) => g.id === 1)!.code;
+    const row = within(table).getByText(code).closest('tr')!;
+    expect(within(row).getByText('Да · 5 дн. назад')).toBeInTheDocument();
+  });
   test('переключатель сущностей со счётчиками, по умолчанию «Группы»', async () => {
     stubFetchWithFixtures();
     renderAt(<App />, '/?tab=reference');

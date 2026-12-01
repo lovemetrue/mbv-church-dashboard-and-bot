@@ -2,13 +2,19 @@ import { describe, expect, test } from 'vitest';
 import type { GroupItem } from '@contracts';
 import { buildGroups } from '../../fixtures/build';
 import { applyFilters, groupRows } from '../../shared/filters';
-import { groupsConfig } from './config';
+import { displayVerification, groupsConfig } from './config';
 
 const base = buildGroups().items[0]!;
 const item = (patch: Partial<GroupItem>): GroupItem => ({ ...base, ...patch });
 const rowsOf = (items: GroupItem[]) => items.map(groupsConfig.toRow);
 
 describe('таблица групп: несколько дней и категорий возраста', () => {
+  test('срок показывается только для проверенных данных; отсутствие даты не выдумывается', () => {
+    expect(displayVerification('Да', 0)).toBe('Да · сегодня');
+    expect(displayVerification('Да', 5)).toBe('Да · 5 дн. назад');
+    expect(displayVerification('Да', null)).toBe('Да');
+    expect(displayVerification('Нет', 5)).toBe('Нет');
+  });
   const tueThu = item({ id: 1, code: 'ДГ-0001', days: ['Вт', 'Чт'], ages: ['25-40', '40-55'], ageText: '25-40, 40-55' });
   const fri = item({ id: 2, code: 'ДГ-0002', days: ['Пт'], ages: ['18-25'], ageText: '18-25' });
   const any = item({ id: 3, code: 'ДГ-0003', days: [], ages: [], ageText: 'любой' });

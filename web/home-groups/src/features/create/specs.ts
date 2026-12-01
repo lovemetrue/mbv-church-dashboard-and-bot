@@ -200,7 +200,7 @@ export function groupSpec(meta: FormMeta): FormSpec {
     // необязательно: нужно, только если адреса пока нет (или чтобы поправить определённое).
     { name: 'metro', label: t.metro, kind: 'text', autoComplete: 'off', hint: ru.create.groupMetroHint, showWhen: notOnline },
     { name: 'comment', label: t.comment, kind: 'textarea', wide: true },
-    { name: 'checked', label: t.checked, kind: 'checkbox' },
+    { name: 'checked', label: t.checked, kind: 'checkbox', presets: (value): Record<string, string> => value ? { feedbackAt: todayIso() } : {} },
     { name: 'campaignRegistered', label: t.campaignRegistered, kind: 'checkbox' },
     { name: 'campaignOnly', label: t.campaignOnly, kind: 'checkbox' },
     { name: 'doNotRefer', label: t.doNotRefer, kind: 'checkbox', hint: ru.manage.group.doNotReferHint },

@@ -125,7 +125,7 @@ export function RecordForm({ spec, path, submitLabel, busyLabel, onClose, onCrea
               ref={setRef}
               type="checkbox"
               checked={Boolean(values[f.name])}
-              onChange={(e) => change(f.name, e.target.checked ? '1' : '')}
+              onChange={(e) => { const value = e.target.checked ? '1' : ''; change(f.name, value, f.presets?.(value)); }}
             />
             <span>{f.label}</span>
           </label>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { GroupItem, MapBootstrap, MapSnapshotBody, MapSnapshotOk } from '@contracts';
 import { apiGet, apiPost } from '../../shared/api/client';
-import { mapSnapshotUrl } from '../../shared/api/base';
+import { MapSnapshotView } from './MapSnapshotView';
 import { useGroups, useMe } from '../../shared/api/queries';
 import { ru } from '../../shared/i18n/ru';
 import { applyFilters, deleteView, EMPTY_TABLE_STATE, loadViews, type SavedView, type TableState } from '../../shared/filters';
@@ -35,28 +35,18 @@ const presetOf = (g: GroupItem): string =>
 const shotTime = (iso: string): string =>
   new Date(iso).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-/**
- * Карта групп — одна на «Сегодня» и в «Заявках». Видна всегда, но живой (JS API Яндекса) становится не сразу: у ключа
- * 100 открытий в сутки.
- *
- * - После загрузки страницы (F5, новая вкладка браузера) — снимок из Static API: картинка с метками для последних центра,
- *   масштаба и фильтров, рядом дата. Снимок делает и хранит сервер. «Обновить» включает живую карту (одно открытие в
- *   счётчике) и берёт свежие данные. Без снимка (нет ключа Static API или ещё не снимали) — та же кнопка, «Показать карту».
- * - Когда скрипт уже на странице, карта живая сразу, без кнопки: переходы между вкладками интерфейса лимит не тратят.
- * - Метки (данные групп) фиксируются на момент «Обновить»: между нажатиями картина не меняется, даже если список групп в
- *   фоне обновился. `freshOnOpen` — блок в «Заявках»: раскрыли — данные берутся заново.
- * - Центр, масштаб, переключатели и фильтры помнит браузер (`mapSession.ts`); живая карта шлёт серверу вид для снимка.
- *
- * Камерных групп на карте нет никогда. Группы «Не направлять» скрыты, галочка показывает их серой меткой.
+/** Снимок создаётся при первом открытии; карта, метки и фильтры работают без загрузки JS API.
+ * «Обновить» фиксирует свежие координаты и открывает живую карту. Камерных групп нет никогда.
  */
-export function GroupsMap({ freshOnOpen = false }: { freshOnOpen?: boolean }) {
+export function GroupsMap() {
   const nav = useAppNav();
   const me = useMe();
   const queryClient = useQueryClient();
   const config = useQuery({ queryKey: MAP_KEY, queryFn: ({ signal }) => apiGet<MapBootstrap>('map/config', signal), staleTime: 60_000 });
   const groupsQuery = useGroups();
-  const [data, setData] = useState<readonly GroupItem[] | null>(freshOnOpen ? null : mapSession.frozen);
+  const [data, setData] = useState<readonly GroupItem[] | null>(mapSession.frozen);
   const [state, setState] = useState<'idle' | 'loading' | 'ready' | 'error'>(mapSession.live ? 'loading' : 'idle');
+  const [snapshotError, setSnapshotError] = useState(false);
   const [view, setViewState] = useState<MapView>(readMapView);
   const setView = useCallback((patch: Partial<MapView>) => {
     setViewState((v) => {
@@ -82,23 +72,16 @@ export function GroupsMap({ freshOnOpen = false }: { freshOnOpen?: boolean }) {
   openRef.current = nav.openGroup;
   // Вид не выбирали — живая карта один раз охватит все метки; выбранный вид не сбиваем.
   const autoFit = useRef(view.center === null);
-  // Раскрыли блок в «Заявках» — снимок обновляется от свежих данных, даже если человек ничего не трогал.
-  const forcePush = useRef(freshOnOpen);
 
   const freeze = useCallback((items: readonly GroupItem[]) => {
     mapSession.frozen = items;
     setData(items);
   }, []);
 
-  // Первые данные фиксируются, дальше — только по «Обновить» (или при раскрытии блока в «Заявках»).
+  // Первые данные фиксируются, дальше — только по «Обновить».
   useEffect(() => {
-    if (data === null && !freshOnOpen && groupsQuery.data) freeze(groupsQuery.data.items);
-  }, [data, freshOnOpen, groupsQuery.data, freeze]);
-  useEffect(() => {
-    if (!freshOnOpen) return;
-    void groupsQuery.refetch().then((r) => { if (r.data) freeze(r.data.items); });
-    // Только при раскрытии: дальше данные меняются по «Обновить».
-  }, []);
+    if (data === null && groupsQuery.data) freeze(groupsQuery.data.items);
+  }, [data, groupsQuery.data, freeze]);
 
   const base = useMemo(() => (data ?? []).filter((g) => kindOf(g) !== null && !g.chamber), [data]);
   // Строки те же, что в таблице групп: значит, и поля, и значения в окне «Фильтры» совпадают со справочником.
@@ -118,7 +101,20 @@ export function GroupsMap({ freshOnOpen = false }: { freshOnOpen?: boolean }) {
       if (boot) queryClient.setQueryData(MAP_KEY, boot);
       if (refetch) {
         const fresh = await groupsQuery.refetch();
-        if (fresh.data) freeze(fresh.data.items);
+        if (fresh.data) {
+          freeze(fresh.data.items);
+          if (boot?.staticReady) {
+            const center = view.center ?? CENTER;
+            const ids = fresh.data.items.filter((g) => kindOf(g) !== null && !g.chamber && g.coords !== null).map((g) => g.id);
+            try {
+              const saved = await apiPost<MapSnapshotOk>('map/snapshot', { center: { lat: center[0], lon: center[1] }, zoom: view.zoom ?? ZOOM, groupIds: ids, baseOnly: true });
+              setSnapshotError(false);
+              queryClient.setQueryData<MapBootstrap>(MAP_KEY, (b) => b ? { ...b, snapshot: saved.snapshot } : b);
+            } catch {
+              setSnapshotError(true);
+            }
+          }
+        }
       }
       if (!boot?.apiKey) { setState('idle'); return; }
       setYmaps(await loadYandexMaps(boot.apiKey));
@@ -127,7 +123,7 @@ export function GroupsMap({ freshOnOpen = false }: { freshOnOpen?: boolean }) {
     } catch {
       setState('error');
     }
-  }, [queryClient, groupsQuery, freeze]);
+  }, [queryClient, groupsQuery, freeze, view.center, view.zoom]);
 
   // Скрипт уже загружен на этой странице — карта живая сразу, без кнопки.
   const apiKey = config.data?.apiKey ?? null;
@@ -168,33 +164,36 @@ export function GroupsMap({ freshOnOpen = false }: { freshOnOpen?: boolean }) {
     }
   }, [map, ymaps, withCoords, setView]);
 
-  // Снимок для следующей загрузки страницы: вид и номера групп с метками. Сервер сам берёт координаты и не ходит в
-  // Яндекс, если вид и метки те же. После перезагрузки (снимок на экране) первый вид — точка отсчёта, а не повод снимать.
+  // Фон без меток можно масштабировать и фильтровать локально. Список координат сервер сохраняет отдельно.
   const boot = config.data;
-  const ids = useMemo(() => withCoords.map((g) => g.id).sort((a, b) => a - b), [withCoords]);
-  const signature = view.center && view.zoom !== null && data !== null ? JSON.stringify([view.center, view.zoom, ids]) : null;
+  const snapshotCenter = view.center ?? CENTER;
+  const snapshotZoom = view.zoom ?? ZOOM;
+  const signature = data !== null ? JSON.stringify([snapshotCenter, snapshotZoom]) : null;
   useEffect(() => {
-    if (!boot?.staticReady || signature === null || !view.center || view.zoom === null) return;
-    if (!forcePush.current) {
-      if (mapSession.pushed === null && !mapSession.live) { mapSession.pushed = signature; return; }
-      if (mapSession.pushed === signature) return;
-    }
-    const body: MapSnapshotBody = { center: { lat: view.center[0], lon: view.center[1] }, zoom: view.zoom, groupIds: ids };
+    if (!boot?.staticReady || signature === null) return;
+    // Статический фон делаем без меток: фильтры и масштаб работают в браузере без запросов к Яндексу.
+    if (mapSession.live || boot.snapshot?.baseOnly === true) return;
+    if (mapSession.pushed === signature) return;
+    const body: MapSnapshotBody = { center: { lat: snapshotCenter[0], lon: snapshotCenter[1] }, zoom: snapshotZoom, groupIds: base.filter((g) => g.coords !== null).map((g) => g.id), baseOnly: true };
     const timer = window.setTimeout(() => {
-      forcePush.current = false;
       mapSession.pushed = signature;
       apiPost<MapSnapshotOk>('map/snapshot', body)
-        .then((r) => queryClient.setQueryData<MapBootstrap>(MAP_KEY, (b) => (b ? { ...b, snapshot: r.snapshot } : b)))
-        .catch(() => { /* снимок не обновился — остаётся прежний, живая карта от этого не зависит */ });
+        .then((r) => { setSnapshotError(false); queryClient.setQueryData<MapBootstrap>(MAP_KEY, (b) => (b ? { ...b, snapshot: r.snapshot } : b)); })
+        .catch(() => { mapSession.pushed = null; setSnapshotError(true); });
     }, mapTiming.snapshotDelayMs);
     return () => window.clearTimeout(timer);
-  }, [boot?.staticReady, signature, ids, view.center, view.zoom, queryClient]);
+  }, [boot?.staticReady, boot?.snapshot?.baseOnly, signature, snapshotCenter, snapshotZoom, queryClient, base]);
 
   const noKey = boot !== undefined && boot.apiKey === null;
   const spent = boot !== undefined && boot.loadsToday >= boot.dailyLimit;
-  const noCoords = visible.length - withCoords.length;
+  const noCoords = visible.filter((g) => g.coords === null).length;
   const live = ymaps !== null;
-  const snapshot = !live && state !== 'loading' ? (boot?.snapshot ?? null) : null;
+  const snapshot = !live && state !== 'loading' && boot?.snapshot?.baseOnly === true ? boot.snapshot : null;
+  const savedMarkers = new Map(snapshot?.markers?.map((m) => [m.id, m]) ?? []);
+  const snapshotGroups = visible.flatMap((g) => {
+    const saved = savedMarkers.get(g.id);
+    return saved ? [{ ...g, coords: { lat: saved.lat, lon: saved.lon } }] : [];
+  });
   const buttonText = state === 'loading'
     ? t.loading
     : live || mapSession.live
@@ -269,14 +268,17 @@ export function GroupsMap({ freshOnOpen = false }: { freshOnOpen?: boolean }) {
           {t.loadError}
         </p>
       )}
+      {!live && boot && !boot.staticReady && <p className={styles.mapNote}>Для снимка нужен ключ Static API в настройках карты.</p>}
+      {!live && boot?.staticReady && !snapshot && !snapshotError && <p className={styles.mapNote}>Загружаем снимок карты…</p>}
+      {snapshotError && <p className={styles.mapError} role="alert">Не удалось сохранить снимок карты. Проверьте ключ Static API в настройках.</p>}
       {live && <div ref={container} className={styles.mapCanvas} role="region" aria-label={t.mapLabel} />}
       {snapshot && (
         <>
-          <img className={styles.mapShot} src={mapSnapshotUrl(snapshot.takenAt)} alt={t.snapshotAlt} width={650} height={450} />
+          <MapSnapshotView takenAt={snapshot.takenAt} center={snapshot.center ?? { lat: snapshotCenter[0], lon: snapshotCenter[1] }} zoom={snapshot.zoom ?? snapshotZoom} groups={snapshotGroups} open={nav.openGroup} />
           <p className={styles.mapNote}>{t.snapshotAt(shotTime(snapshot.takenAt), snapshot.skipped)}</p>
         </>
       )}
-      <p className={styles.mapNote}>{t.count(withCoords.length, noCoords)}</p>
+      <p className={styles.mapNote}>{t.count(live ? withCoords.length : snapshotGroups.length, noCoords)}</p>
       <p className={styles.mapNote}>{t.hint}</p>
     </section>
   );

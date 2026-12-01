@@ -234,8 +234,8 @@ async function start(opts: { secureCookie?: boolean; webDir?: string; maxAttempt
     } as never,
     // Снимок карты: у общего обычного входа он есть, у остальных — нет.
     mapSnapshots: {
-      meta: async (viewer: string) => (viewer === 'роль:admin' ? { takenAt: '2026-11-20T09:00:00.000Z', marks: 2, skipped: 0 } : null),
-      png: async (viewer: string) => (viewer === 'роль:admin' ? Buffer.from('PNG-снимок') : null),
+      meta: async (viewer: string) => (viewer.startsWith('роль:admin:') ? { takenAt: '2026-11-20T09:00:00.000Z', marks: 2, skipped: 0 } : null),
+      png: async (viewer: string) => (viewer.startsWith('роль:admin:') ? Buffer.from('PNG-снимок') : null),
       take: async (viewer: string, body: unknown, groups: { id: number; coords: unknown }[]) => {
         llmCalls.push({ name: 'map-snapshot', body: { viewer, request: body, groups: groups.map((g) => ({ id: g.id, coords: g.coords })) } });
         return { ok: true, snapshot: { takenAt: '2026-11-20T10:00:00.000Z', marks: 1, skipped: 0 } };
@@ -1650,9 +1650,13 @@ describe('помощник по разбору заявок', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, snapshot: { takenAt: '2026-11-20T10:00:00.000Z', marks: 1, skipped: 0 } });
     const call = app.llmCalls.find((c) => c.name === 'map-snapshot')!.body as { viewer: string; request: unknown; groups: unknown[] };
-    // Общий вход — снимок на роль: этим входом пользуются вместе.
-    expect(call.viewer).toBe('роль:admin');
+    // Общий пароль не делает снимок общим: у каждой сессии свой ключ, секрет сессии не сохраняется.
+    expect(call.viewer).toMatch(/^роль:admin:[0-9a-f]{64}$/);
     expect(call.request).toEqual(body);
+    const otherCookie = await signIn(REGULAR);
+    await post(otherCookie, 'map/snapshot', body);
+    const otherCall = app.llmCalls.filter((c) => c.name === 'map-snapshot').at(-1)!.body as { viewer: string };
+    expect(otherCall.viewer).not.toBe(call.viewer);
     // Те же группы, что отдаёт «Справочник» этому входу (contactsAccess.ts): у камерной без доступа координат нет.
     const listed = (await (await fetch(`${app.base}/api/v1/groups`, { headers: { cookie } })).json()) as { items: { id: number; coords: unknown }[] };
     expect(call.groups).toEqual(listed.items.map((g) => ({ id: g.id, coords: g.coords })));

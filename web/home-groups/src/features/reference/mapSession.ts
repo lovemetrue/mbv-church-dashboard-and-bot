@@ -70,7 +70,7 @@ export const mapSession: {
   live: boolean;
   /** Группы на момент последнего «Обновить» (или первого показа); null — ещё не брали. */
   frozen: readonly GroupItem[] | null;
-  /** Какой вид последним отправлен на снимок: тот же второй раз не шлём. */
+  /** Какой вид последним отправлен на создание снимка: тот же второй раз не шлём. */
   pushed: string | null;
 } = { live: false, frozen: null, pushed: null };
 

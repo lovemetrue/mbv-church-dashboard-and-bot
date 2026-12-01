@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { SessionService } from '../dashboard/sessions.js';
@@ -16,7 +17,7 @@ import type { Chat } from './assistant/chat.js';
 import type { LlmConfig } from './assistant/llmConfig.js';
 import type { GeocoderConfig } from './geocoderConfig.js';
 import type { MapConfig } from './mapConfig.js';
-import type { MapSnapshots } from './mapSnapshot.js';
+import { filterSnapshotMarkers, type MapSnapshots } from './mapSnapshot.js';
 import type { AddressTableView } from './contracts.js';
 import type { Members } from './members.js';
 import type { Contacts } from './contacts.js';
@@ -846,16 +847,23 @@ export function createHomeGroupsServer(deps: HomeGroupsDeps) {
    */
   /** Кто смотрит — для скрытия контактов (contactsAccess.ts). null — сессии нет. */
   /**
-   * Чей снимок карты: логин личного входа, а у общего входа — его роль (общим входом пользуются вместе, снимок у них один).
-   * Префикс «роль:» не даёт общему входу совпасть с личным логином.
+   * Чей снимок карты: логин личного входа, у общего входа — отдельная сессия браузера.
+   * Храним только хеш сессии, а не её секрет; люди с общим паролем не перезаписывают снимки друг друга.
    */
   async function mapViewerKey(sid: string | undefined): Promise<string> {
     const identity = await deps.auth.identityOf?.(sid);
-    return identity ? identity.login : `роль:${(await deps.auth.roleOf(sid)) ?? 'нет'}`;
+    return identity ? identity.login : `роль:${(await deps.auth.roleOf(sid)) ?? 'нет'}:${createHash('sha256').update(sid ?? '').digest('hex')}`;
   }
 
   async function mapBootstrap(sid: string | undefined): Promise<MapBootstrap> {
-    return { ...(await deps.mapConfig.bootstrap()), snapshot: await deps.mapSnapshots.meta(await mapViewerKey(sid)) };
+    let snapshot = await deps.mapSnapshots.meta(await mapViewerKey(sid));
+    if (snapshot?.markers) {
+      // Права и камерность могли измениться после снимка: старые координаты повторно проверяем по текущим данным.
+      const viewer = await viewerOf(sid);
+      const v = viewer ? await deps.views() : null;
+      snapshot = filterSnapshotMarkers(snapshot, viewer && v ? groupsFor(v.groups, viewer, v.requests).items : []);
+    }
+    return { ...(await deps.mapConfig.bootstrap()), snapshot };
   }
 
   async function viewerOf(sid: string | undefined): Promise<Viewer | null> {

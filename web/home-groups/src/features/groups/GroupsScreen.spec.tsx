@@ -20,6 +20,7 @@ describe('вкладка «Группы»', () => {
     // Карта свёрнута: живой JS API не грузится, а раскрыли — та же карта групп, что на «Сегодня» и в «Заявках».
     const toggle = screen.getByRole('button', { name: 'Карта групп' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Карта групп' })).not.toBeInTheDocument();
     await user.click(toggle);
     await screen.findByRole('region', { name: 'Карта групп' });

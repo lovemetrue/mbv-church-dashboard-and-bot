@@ -36,6 +36,14 @@ async function leaderRequest(): Promise<{ requestId: number; userId: number }> {
 }
 
 describe('черновик группы по заявке', () => {
+  test('возраст подростка переносится точным диапазоном, который можно сохранить', async () => {
+    const { requestId, userId } = await leaderRequest();
+    await db.query(`UPDATE users SET age = 'подростки (до 18 лет)' WHERE id = $1`, [userId]);
+    const draft = (await views()).groupDrafts.get(requestId)!;
+    expect(draft.fields.age).toBe('12-17');
+    expect(await creator().group({ fields: { ...draft.fields, direction: 'Основное служение', sourceRequestId: String(requestId) } }, 'a')).toMatchObject({ ok: true });
+  });
+
   test('ведущий — человек из заявки; район, возраст, улица и день — как понял подбор; остальное — в комментарии', async () => {
     const { requestId } = await leaderRequest();
     const draft = (await views()).groupDrafts.get(requestId);

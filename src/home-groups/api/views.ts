@@ -566,7 +566,7 @@ export function buildViewsWithPlan(
       ].filter(Boolean).join('. ') + '.',
       ...(phone ? { phone } : {}),
       ...(lead.district && DISTRICT_SET.has(lead.district) ? { district: lead.district } : {}),
-      ...(age && AGE_SET.has(age) ? { age } : {}),
+      ...(age && AGE_SET.has(age) && lead.ageRange ? { age: lead.ageRange[1] === 120 ? `${lead.ageRange[0]}+` : `${lead.ageRange[0]}-${lead.ageRange[1]}` } : {}),
       ...(lead.street ? { address: lead.street } : {}),
       ...(lead.days.length === 1 ? { day: lead.days[0]! } : {}),
     };

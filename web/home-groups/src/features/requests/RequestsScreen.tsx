@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { RequestsView } from '@contracts';
 import { BUCKET_LABEL, LIST_BUCKETS, type BucketFilter } from '../../entities/buckets';
 import { useCanChange } from '../../shared/access';
@@ -6,7 +6,7 @@ import { useRequests } from '../../shared/api/queries';
 import { ru } from '../../shared/i18n/ru';
 import { useAppNav } from '../../shared/nav';
 import { SavedViewsMenu } from '../../shared/savedViews';
-import { Button, Chip, Collapsible, EmptyState, ErrorState, LoadingState } from '../../shared/ui';
+import { Button, Chip, EmptyState, ErrorState, LoadingState } from '../../shared/ui';
 import { GroupsMap } from '../reference/GroupsMap';
 import { countBuckets, filterByBucket, filterByResponsible, searchRequests } from './model';
 import { useResponsible } from './useResponsible';
@@ -92,6 +92,8 @@ function WaitingContent({
   const bulk = useBulk(visible, `${nav.bucket}\u0000${nav.search}\u0000${resp.value}\u0000${rf.key}`);
   // «Только чтение» ничего не меняет: ни массовых действий, ни флажков выбора у него нет.
   const canChange = useCanChange();
+  const [mapOpen, setMapOpen] = useState(false);
+  const mapId = useId();
 
   return (
     <div className={styles.work}>
@@ -129,13 +131,13 @@ function WaitingContent({
           <ResponsibleSelect items={data.items} value={resp.value} mine={resp.myName !== null} onChange={resp.set} />
           <RequestFiltersButton items={data.items} filters={rf.filters} onChange={rf.set} />
           <SavedViewsMenu scope="requests" />
+          <Button aria-expanded={mapOpen} aria-controls={mapId} onClick={() => setMapOpen((open) => !open)}><span aria-hidden="true">🗺</span> {ru.requests.mapBlock}</Button>
           <MatchingBar matching={data.matching} assistant={data.assistant} changed={changed} />
         </div>
         <RequestFilterChips filters={rf.filters} onChange={rf.set} />
-        {/* Та же карта, что на «Сегодня»: свёрнута, а раскрыли — берёт свежие данные групп. */}
-        <Collapsible title={ru.requests.mapBlock} className={styles.mapBlock}>
-          <GroupsMap />
-        </Collapsible>
+        <div id={mapId} className={styles.mapBlock} hidden={!mapOpen}>
+          {mapOpen && <GroupsMap />}
+        </div>
         {canChange && <BulkPanel bulk={bulk} visibleCount={visible.length} />}
         {visible.length ? (
           <RequestList

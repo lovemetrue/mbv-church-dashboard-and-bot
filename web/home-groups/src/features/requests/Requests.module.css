@@ -918,28 +918,19 @@
   color: var(--muted);
 }
 
-/* Переключатель вкладок заявок: кнопки-значки в ряд над списком, на телефоне делят ширину. */
+/* Виды обращений подписаны; на узком экране остаются в одной прокручиваемой строке. */
 .views {
   display: flex;
   gap: 8px;
   margin-bottom: 12px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding-bottom: 4px;
 }
 .views > button {
   min-height: var(--tap);
-  flex: 0 1 auto;
-}
-@media (max-width: 700px) {
-  .views {
-    gap: 4px;
-  }
-  .views > button {
-    flex: 1 1 0;
-    min-width: 0;
-    justify-content: center;
-    text-align: center;
-    /* Семь кнопок в ширину телефона: значок и число, без лишних полей. */
-    padding-inline: 2px;
-  }
+  flex: none;
+  white-space: nowrap;
 }
 
 /* Итог закрытия: тихая строка, как «Пришло новых заявок». Пустая область места не занимает. */
@@ -1069,7 +1060,7 @@
   margin-top: 8px;
 }
 
-/* Вкладка-значок: значок, число открытых, при поиске — сколько найдено. Название — подсказкой и строкой ниже. */
+/* Вкладка вида: значок, название, число открытых и, при поиске, сколько найдено. */
 .viewTab {
   display: inline-flex;
   align-items: center;

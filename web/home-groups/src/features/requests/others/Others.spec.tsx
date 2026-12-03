@@ -66,15 +66,30 @@ describe('«Заявки»: вкладки по виду обращения', ()
     expect(within(switchEl()).getByRole('button', { name: 'Хотят в группу' })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('на кнопке — значок и число, название — подсказкой при наведении; название открытой вкладки — строкой под значками', async () => {
+  test('на кнопке вида видны значок, название и число', async () => {
     stubFetchWithFixtures();
     renderAt(<App />, '/?tab=requests&view=members');
     await screen.findByRole('group', { name: 'Фильтр по состоянию обращения' });
     const members = within(switchEl()).getByRole('button', { name: 'Уже состоят (4)' });
     expect(members).toHaveAttribute('title', 'Уже состоят (4)');
     expect(members.querySelector('svg')).not.toBeNull();
-    expect(members.textContent).toBe('4');
-    expect(screen.getByText('Уже состоят', { selector: 'p' })).toBeInTheDocument();
+    expect(members.textContent).toBe('Уже состоят4');
+  });
+
+  test('карта доступна в строке инструментов и раскрывается только по нажатию', async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubFetchWithFixtures();
+    renderAt(<App />, '/?tab=requests');
+    const tools = await screen.findByRole('group', { name: 'Отбор списка заявок' });
+    const button = within(tools).getByRole('button', { name: /Карта групп/ });
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(getsOf(fetchMock, 'map/config')).toBe(0);
+    await user.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(await screen.findByRole('region', { name: 'Карта групп' })).toBeInTheDocument();
+    await user.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('region', { name: 'Карта групп' })).not.toBeInTheDocument();
   });
 
   test('в каждой вкладке только обращения её вида', async () => {

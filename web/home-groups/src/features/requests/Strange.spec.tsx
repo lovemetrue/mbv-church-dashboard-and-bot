@@ -176,12 +176,13 @@ describe('Заявки: подтверждение при утверждении
 
 describe('Заявки: чип «Странные»', () => {
   const chips = () => screen.getByRole('group', { name: 'Фильтр по состоянию заявки' });
-  const chip = () => within(chips()).getByRole('button', { name: /^Странные/ });
+  const chip = () => within(screen.getByRole('dialog', { name: 'Другие статусы' })).getByRole('button', { name: /^Странные/ });
 
   test('рядом с чипами корзин стоит «Странные» с числом отмеченных в текущем списке', async () => {
     stubFetchWithFixtures();
     renderAt(<App />, '/?tab=requests');
     await screen.findByRole('list', { name: 'Список заявок' });
+    await userEvent.setup().click(within(chips()).getByRole('button', { name: /^Другие статусы/ }));
     expect(chip()).toHaveTextContent('Странные2');
     expect(chip()).toHaveAttribute('aria-pressed', 'false');
   });
@@ -190,6 +191,7 @@ describe('Заявки: чип «Странные»', () => {
     stubFetchWithFixtures();
     renderAt(<App />, '/?tab=requests&q=Кулик');
     await screen.findByRole('list', { name: 'Список заявок' });
+    await userEvent.setup().click(within(chips()).getByRole('button', { name: /^Другие статусы/ }));
     expect(chip()).toHaveTextContent('Странные1');
   });
 
@@ -198,9 +200,10 @@ describe('Заявки: чип «Странные»', () => {
     const user = userEvent.setup();
     renderAt(<App />, '/?tab=requests');
     await screen.findByRole('list', { name: 'Список заявок' });
+    await user.click(within(chips()).getByRole('button', { name: /^Другие статусы/ }));
     await user.click(chip());
     expect(currentSearch().get('bucket')).toBe('strange');
-    expect(chip()).toHaveAttribute('aria-pressed', 'true');
+    expect(within(chips()).getByRole('button', { name: /^Странные/, expanded: false })).toBeInTheDocument();
     const names = within(list()).getAllByRole('listitem').map((li) => within(li).getAllByRole('button')[0]!.textContent);
     expect(names).toEqual(expect.arrayContaining(['Лариса Кулик', 'Георгий Шмелёв']));
     expect(names).toHaveLength(2);
@@ -210,7 +213,7 @@ describe('Заявки: чип «Странные»', () => {
     stubFetchWithFixtures();
     renderAt(<App />, '/?tab=requests&bucket=strange');
     await screen.findByRole('list', { name: 'Список заявок' });
-    expect(chip()).toHaveAttribute('aria-pressed', 'true');
+    expect(within(chips()).getByRole('button', { name: /^Странные/, expanded: false })).toBeInTheDocument();
     expect(within(list()).getAllByRole('listitem')).toHaveLength(2);
   });
 

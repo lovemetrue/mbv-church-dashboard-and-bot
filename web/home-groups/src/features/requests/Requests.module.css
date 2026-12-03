@@ -13,7 +13,7 @@
   }
 }
 
-.bar {
+.bar, .statusBar {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -64,7 +64,7 @@
   padding: 5px 8px;
   min-height: 34px;
   min-width: 0;
-  max-width: 100%;
+  max-width: min(100%, 12rem);
 }
 @media (max-width: 700px), (pointer: coarse) {
   .respSelect {
@@ -918,19 +918,22 @@
   color: var(--muted);
 }
 
-/* Виды обращений подписаны; на узком экране остаются в одной прокручиваемой строке. */
+/* Компактные переключатели видов остаются видны без горизонтальной прокрутки. */
 .views {
   display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
-  overflow-x: auto;
-  scrollbar-width: thin;
-  padding-bottom: 4px;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
 }
 .views > button {
   min-height: var(--tap);
-  flex: none;
-  white-space: nowrap;
+  padding-inline: 10px;
+}
+.statusOptions, .extraTools:not([hidden]), .matchingExtra:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 /* Итог закрытия: тихая строка, как «Пришло новых заявок». Пустая область места не занимает. */

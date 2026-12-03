@@ -1,12 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { RequestsView } from '@contracts';
-import { BUCKET_LABEL, LIST_BUCKETS, type BucketFilter } from '../../entities/buckets';
+import { BUCKET_LABEL, type BucketFilter } from '../../entities/buckets';
 import { useCanChange } from '../../shared/access';
 import { useRequests } from '../../shared/api/queries';
 import { ru } from '../../shared/i18n/ru';
 import { useAppNav } from '../../shared/nav';
 import { SavedViewsMenu } from '../../shared/savedViews';
-import { Button, Chip, EmptyState, ErrorState, LoadingState } from '../../shared/ui';
+import { Button, Chip, EmptyState, ErrorState, LoadingState, Popover } from '../../shared/ui';
 import { GroupsMap } from '../reference/GroupsMap';
 import { countBuckets, filterByBucket, filterByResponsible, searchRequests } from './model';
 import { useResponsible } from './useResponsible';
@@ -94,9 +94,17 @@ function WaitingContent({
   const canChange = useCanChange();
   const [mapOpen, setMapOpen] = useState(false);
   const mapId = useId();
+  const [moreTools, setMoreTools] = useState(false);
+  const toolsId = useId();
+  const secondaryStatuses = [
+    { key: 'human', label: BUCKET_LABEL.human },
+    { key: 'done', label: BUCKET_LABEL.done },
+    { key: 'strange', label: ru.strange.chip },
+  ] as const;
+  const secondaryStatus = secondaryStatuses.find(({ key }) => key === nav.bucket);
 
   return (
-    <div className={styles.work}>
+    <div className={nav.requestId == null ? undefined : styles.work}>
       <div className={styles.main}>
         <ViewSwitch view="wait" others={data.others} items={data.items} onChange={nav.setView} />
         <ClosedNote note={note} onHide={onHideNote} />
@@ -111,28 +119,39 @@ function WaitingContent({
             </>
           )}
         </div>
-        <div className={styles.bar} role="group" aria-label={ru.requests.chipsLabel}>
+        <div className={styles.statusBar} role="group" aria-label={ru.requests.chipsLabel}>
           <Chip pressed={nav.bucket === 'all'} count={counts.all} onClick={() => nav.setBucket('all')}>
             Все
           </Chip>
           <Chip pressed={nav.bucket === 'queue'} count={counts.queue} onClick={() => nav.setBucket('queue')}>
             {ru.requests.queueChip}
           </Chip>
-          {LIST_BUCKETS.map((b) => (
+          {(['ready', 'callback'] as const).map((b) => (
             <Chip key={b} pressed={nav.bucket === b} count={counts[b]} onClick={() => nav.setBucket(b)}>
               {BUCKET_LABEL[b]}
             </Chip>
           ))}
-          <Chip pressed={nav.bucket === 'strange'} count={counts.strange} onClick={() => nav.setBucket('strange')}>
-            {ru.strange.chip}
-          </Chip>
+          <Popover label={secondaryStatus?.label ?? 'Другие статусы'} badge={secondaryStatus ? String(counts[secondaryStatus.key]) : undefined} title="Другие статусы">
+            {(close) => <div className={styles.statusOptions}>
+              {secondaryStatuses.map(({ key, label }) => (
+                <Chip key={key} pressed={nav.bucket === key} count={counts[key]} onClick={() => { nav.setBucket(key); close(); }}>
+                  {label}
+                </Chip>
+              ))}
+            </div>}
+          </Popover>
         </div>
         <div className={styles.tools} role="group" aria-label={ru.requests.toolsLabel}>
           <ResponsibleSelect items={data.items} value={resp.value} mine={resp.myName !== null} onChange={resp.set} />
           <RequestFiltersButton items={data.items} filters={rf.filters} onChange={rf.set} />
-          <SavedViewsMenu scope="requests" />
           <Button aria-expanded={mapOpen} aria-controls={mapId} onClick={() => setMapOpen((open) => !open)}><span aria-hidden="true">🗺</span> {ru.requests.mapBlock}</Button>
-          <MatchingBar matching={data.matching} assistant={data.assistant} changed={changed} />
+          <Button size="sm" aria-expanded={moreTools} aria-controls={toolsId + ' ' + toolsId + '-matching'} onClick={() => setMoreTools((open) => !open)}>
+            Ещё инструменты
+          </Button>
+          <div id={toolsId} hidden={!moreTools} className={styles.extraTools}>
+            <SavedViewsMenu scope="requests" />
+          </div>
+          <MatchingBar matching={data.matching} assistant={data.assistant} changed={changed} controlsId={toolsId + '-matching'} controlsOpen={moreTools} />
         </div>
         <RequestFilterChips filters={rf.filters} onChange={rf.set} />
         <div id={mapId} className={styles.mapBlock} hidden={!mapOpen}>
@@ -170,11 +189,7 @@ function WaitingContent({
             <EmptyState>{ru.requests.notFound}</EmptyState>
           </aside>
         )
-      ) : (
-        <aside className={styles.placeholder}>
-          <EmptyState hint={ru.requests.emptyPaneHint}>{ru.requests.emptyPane}</EmptyState>
-        </aside>
-      )}
+      ) : null}
     </div>
   );
 }

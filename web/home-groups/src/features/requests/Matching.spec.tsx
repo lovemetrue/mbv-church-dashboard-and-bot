@@ -47,6 +47,7 @@ async function openRequests(overrides: Parameters<typeof stubFetchWithFixtures>[
   const fetchMock = stubFetchWithFixtures({ me: () => json({ role }), ...overrides });
   renderAt(<App />, '/?tab=requests', client);
   // Сводка и запуск подбора — в окошке кнопки «Подбор» (большой плашки над списком больше нет).
+  await userEvent.setup().click(await screen.findByRole('button', { name: 'Ещё инструменты' }));
   await userEvent.setup().click(await screen.findByRole('button', { name: /^Подбор/ }));
   const block = await screen.findByRole('region', { name: 'Подбор для новых заявок' });
   return { fetchMock, block };
@@ -164,6 +165,7 @@ describe('«Заявки»: подбор не занимает место над
   test('сводки не видно, пока не нажата кнопка «Подбор»; на кнопке — сколько заявок ещё без предложения', async () => {
     stubFetchWithFixtures({ me: () => json({ role: 'admin' }), requests: () => json(requestsWith({ waiting: 5 })) });
     renderAt(<App />, '/?tab=requests', client);
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Ещё инструменты' }));
     const button = await screen.findByRole('button', { name: /^Подбор/ });
     expect(button).toHaveTextContent('5');
     expect(screen.queryByRole('region', { name: 'Подбор для новых заявок' })).not.toBeInTheDocument();

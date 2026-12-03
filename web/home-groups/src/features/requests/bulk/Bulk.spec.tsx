@@ -262,7 +262,8 @@ describe('«Заявки»: когда выбор сбрасывается', () 
     const user = userEvent.setup();
     await openList();
     await user.click(box(fio(0)));
-    await user.click(screen.getByRole('button', { name: /^Нужна помощь/ }));
+    await user.click(screen.getByRole('button', { name: /^Другие статусы/ }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Другие статусы' })).getByRole('button', { name: /^Нужна помощь/ }));
     expect(barEl()).toBeNull();
     await user.click(screen.getByRole('button', { name: /^Все/ }));
     expect(box(fio(0))).not.toBeChecked();

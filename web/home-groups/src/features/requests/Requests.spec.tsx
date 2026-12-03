@@ -83,9 +83,7 @@ describe('«Заявки»: экран', () => {
       `К обзвону${c.queue}`,
       `Готово к утверждению${c.ready}`,
       `Перезвонить${c.callback}`,
-      `Нужна помощь в сопоставлении${c.human}`,
-      `Утверждено${c.done}`,
-      `Странные${c.strange}`,
+      'Другие статусы ▾',
     ]);
     expect(within(bar).getByRole('button', { name: /^Все/ })).toHaveAttribute('aria-pressed', 'true');
     expect(rowsOf()).toHaveLength(c.all);
@@ -97,10 +95,12 @@ describe('«Заявки»: экран', () => {
     const user = userEvent.setup();
     renderAt(<App />, '/?tab=requests');
     await screen.findByRole('list', { name: 'Список заявок' });
-    await user.click(screen.getByRole('button', { name: /^Нужна помощь в сопоставлении/ }));
+    await user.click(screen.getByRole('button', { name: /^Другие статусы/ }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Другие статусы' })).getByRole('button', { name: /^Нужна помощь в сопоставлении/ }));
     expect(rowsOf()).toHaveLength(countBuckets(buildRequests().items).human);
     expect(currentSearch().get('bucket')).toBe('human');
-    await user.click(screen.getByRole('button', { name: /^Утверждено/ }));
+    await user.click(screen.getByRole('button', { name: /^Нужна помощь/ }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Другие статусы' })).getByRole('button', { name: /^Утверждено/ }));
     expect(rowsOf()).toHaveLength(1);
     expect(screen.getByText('→ ДГ-0012 (Ольга К.)')).toBeInTheDocument();
   });

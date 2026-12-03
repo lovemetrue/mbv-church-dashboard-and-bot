@@ -2,7 +2,7 @@ import type { RequestsView } from '../../entities/others';
 
 /**
  * Значки вкладок над списком заявок — в том же стиле, что значки в шапке карточки (`ContactTools`): линия 1.8 на сетке
- * 24, цвет текста. Значок сопровождается видимым названием.
+ * 24, цвет текста. Название доступно в подсказке и имени кнопки.
  */
 const ICON = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, focusable: false } as const;
 

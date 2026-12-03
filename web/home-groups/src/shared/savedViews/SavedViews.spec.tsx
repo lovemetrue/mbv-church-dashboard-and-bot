@@ -20,6 +20,8 @@ const seed = (views: StoredView[]) => window.localStorage.setItem(STORAGE_KEY, J
 const rowsOf = () => within(screen.getByRole('list', { name: 'Список заявок' })).getAllByRole('listitem');
 
 async function openPanel(user: ReturnType<typeof userEvent.setup>) {
+  const more = screen.queryByRole('button', { name: 'Ещё инструменты', expanded: false });
+  if (more) await user.click(more);
   await user.click(await screen.findByRole('button', { name: /^Мои виды/ }));
   return screen.getByRole('dialog', { name: 'Мои виды' });
 }

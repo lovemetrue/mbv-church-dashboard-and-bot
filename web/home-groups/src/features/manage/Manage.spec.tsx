@@ -216,8 +216,8 @@ describe('правка группы', () => {
     });
     const user = userEvent.setup();
     const { dialog } = await openGroupEdit(user, 1);
-    expect(within(dialog).getByRole('combobox', { name: 'Возраст от' })).toHaveValue('25');
-    expect(within(dialog).getByRole('combobox', { name: 'Возраст до' })).toHaveValue('55');
+    expect(within(dialog).getByRole('slider', { name: 'Возраст от' })).toHaveAttribute('aria-valuetext', '25');
+    expect(within(dialog).getByRole('slider', { name: 'Возраст до' })).toHaveAttribute('aria-valuetext', '55');
     expect(within(dialog).getByRole('textbox', { name: 'Обучение' })).toHaveValue('Нет');
     expect(within(dialog).queryByRole('combobox', { name: 'Приём новых' })).not.toBeInTheDocument();
     expect(within(dialog).queryByRole('textbox', { name: '№ в реестре' })).not.toBeInTheDocument();

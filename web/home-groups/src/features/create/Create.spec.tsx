@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { App } from '../../app/App';
@@ -374,8 +374,8 @@ describe('«+ Создать»: группа', () => {
     expect(days).toHaveAccessibleDescription(/одно для всех дней/);
     await user.click(within(days).getByRole('checkbox', { name: 'Чт' }));
     await user.click(within(days).getByRole('checkbox', { name: 'Вт' }));
-    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Возраст от' }), '25');
-    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Возраст до' }), '55');
+    fireEvent.change(within(dialog).getByRole('slider', { name: 'Возраст от' }), { target: { value: '2' } });
+    fireEvent.change(within(dialog).getByRole('slider', { name: 'Возраст до' }), { target: { value: '8' } });
     await user.type(within(dialog).getByRole('textbox', { name: 'Время' }), '19:00');
     await user.type(within(dialog).getByRole('textbox', { name: 'Сколько человек' }), '8');
     await user.type(within(dialog).getByRole('textbox', { name: 'Мест в группе' }), '5');

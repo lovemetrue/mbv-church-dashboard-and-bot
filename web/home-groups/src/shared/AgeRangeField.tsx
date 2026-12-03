@@ -32,28 +32,37 @@ export function displayAge(raw: string | null | undefined): string {
   return to === 120 ? `${from}+` : `${from}–${to}`;
 }
 
+const AGE_STOPS = [18, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 120] as const;
+
 export function AgeRangeField({ value, onChange, disabled = false }: { value: string; onChange: (v: string) => void; disabled?: boolean }) {
   const initial = ageBounds(value);
-  const [from, setFrom] = useState(initial?.[0] ?? 18);
-  const [to, setTo] = useState(initial?.[1] ?? 120);
-  const [active, setActive] = useState(initial !== null);
+  // Сохранённая граница между отметками остаётся точной, пока пользователь сам не изменит диапазон.
+  const [stops] = useState(() => [...new Set([...AGE_STOPS, ...((initial ?? []).filter((n) => n >= 18 && n <= 65))])].sort((a, b) => a - b));
+  const [from, setFrom] = useState(initial && initial[0] >= 18 && initial[0] <= 65 ? initial[0] : 18);
+  const [to, setTo] = useState(initial && (initial[1] === 120 || (initial[1] >= 18 && initial[1] <= 65)) ? initial[1] : 120);
+  const [active, setActive] = useState(initial !== null && initial[0] >= 18 && initial[0] <= 65 && (initial[1] === 120 || (initial[1] >= 18 && initial[1] <= 65)));
+  const startIndex = stops.indexOf(from);
+  const endIndex = stops.indexOf(to);
+  const percent = (index: number) => `${index / (stops.length - 1) * 100}%`;
   const update = (low: number, high: number) => {
     setFrom(low); setTo(high); setActive(true);
     onChange(high === 120 ? `${low}+` : `${low}-${high}`);
   };
   return <fieldset className={styles.range}>
     <legend>Возраст группы</legend>
-    {value && !active && <p>Сохранённый возраст: {value}. Выберите единый диапазон, чтобы изменить его.</p>}
-    <div className={styles.controls}><label>От <select aria-label="Возраст от" disabled={disabled} value={active ? from : ''} onChange={(e) => { const low = Number(e.target.value); update(low, Math.max(low, to)); }}>
-      {!active && <option value="">Не указан</option>}
-      {Array.from({length: 121}, (_, n) => <option key={n} value={n}>{n}</option>)}
-    </select></label>{' '}
-    <label>До <select aria-label="Возраст до" disabled={disabled} value={active ? to : ''} onChange={(e) => { const high = Number(e.target.value); update(Math.min(from, high), high); }}>
-      {!active && <option value="">Не указан</option>}
-      {Array.from({length: 120}, (_, n) => <option key={n} value={n}>{n}</option>)}
-      <option value={120}>Без ограничения</option>
-    </select></label>{' '}
-    <button type="button" disabled={disabled} onClick={() => { setActive(false); onChange(''); }}>Не указан</button></div>
-    <p className={styles.hint}>Границы включаются в диапазон. Выберите «Без ограничения» для возраста от указанного значения и старше.</p>
+    {value && !active && <p className={styles.hint}>Сохранённый возраст: {value}. Он не изменится, пока вы не выберете новые границы.</p>}
+    <div className={styles.values}>
+      <span>От: <b>{active ? from : 'не указан'}</b></span>
+      <span>До: <b>{active ? (to === 120 ? '65+' : to) : 'не указан'}</b></span>
+      <button type="button" disabled={disabled} onClick={() => { setActive(false); onChange(''); }}>Не указан</button>
+    </div>
+    <div className={`${styles.slider} ${startIndex === endIndex ? styles.overlap : ''}`}>
+      <div className={styles.track} />
+      <div className={styles.selected} style={{ left: percent(startIndex), right: `${100 - endIndex / (stops.length - 1) * 100}%` }} />
+      <input type="range" min={0} max={stops.length - 1} step={1} value={startIndex} disabled={disabled} aria-label="Возраст от" aria-valuetext={String(from)} onChange={(e) => { const low = stops[Number(e.target.value)]!; update(Math.min(low, 65), Math.max(Math.min(low, 65), to)); }} />
+      <input type="range" min={0} max={stops.length - 1} step={1} value={endIndex} disabled={disabled} aria-label="Возраст до" aria-valuetext={to === 120 ? '65 и старше' : String(to)} onChange={(e) => { const high = stops[Number(e.target.value)]!; update(Math.min(from, high), high); }} />
+    </div>
+    <div className={styles.ticks} aria-hidden="true">{AGE_STOPS.map((n) => <span key={n} style={{ left: percent(stops.indexOf(n)) }}>{n === 120 ? '65+' : n}</span>)}</div>
+    <p className={styles.hint}>Передвиньте бегунки: указанные границы входят в диапазон, «65+» означает без верхней границы.</p>
   </fieldset>;
 }

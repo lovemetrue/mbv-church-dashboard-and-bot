@@ -86,12 +86,19 @@ async function openMap(overrides: Parameters<typeof stubFetchWithFixtures>[0] = 
 const showButton = (box: HTMLElement) => within(box).findByRole('button', { name: /Показать карту|Обновить/ });
 async function goLive(box: HTMLElement) {
   const user = userEvent.setup();
-  await user.click(await showButton(box));
+  await waitFor(() => expect(placed.length > 0 || within(box).queryByRole('img', { name: 'Снимок карты домашних групп' })).toBeTruthy());
+  if (!placed.length) await user.click(await showButton(box));
   await waitFor(() => expect(placed.length).toBeGreaterThan(0));
   return user;
 }
 
 describe('«Сегодня»: карта групп', () => {
+  test('без ключа Static API живая карта открывается сама и учитывается один раз', async () => {
+    const { box, fetchMock } = await openMap();
+    await waitFor(() => expect(placed.length).toBeGreaterThan(0));
+    expect(within(box).getByRole('region', { name: 'Карта домашних групп' })).toBeInTheDocument();
+    expect(posts(fetchMock).filter((p) => p.path === 'map/loaded')).toHaveLength(1);
+  });
   test('первое открытие создаёт снимок само, без загрузки живой карты', async () => {
     const { box, fetchMock } = await openMap({}, { staticReady: true });
     await within(box).findByRole('img', { name: 'Снимок карты домашних групп' });
@@ -106,13 +113,6 @@ describe('«Сегодня»: карта групп', () => {
     expect(img.getAttribute('src')).toMatch(/10%3A00%3A00/);
     expect(posts(fetchMock).find((p) => p.path === 'map/snapshot')?.body).toMatchObject({ baseOnly: true });
   });
-  test('после загрузки страницы без снимка карта не грузится сама: кнопка с расходом за сутки, скрипт не запрошен', async () => {
-    const { box, fetchMock } = await openMap();
-    await within(box).findByRole('button', { name: /Показать карту \(открытий сегодня: 7 из 100\)/ });
-    expect(loadMock).not.toHaveBeenCalled();
-    expect(posts(fetchMock).some((p) => p.path === 'map/loaded')).toBe(false);
-  });
-
   test('есть снимок — после загрузки страницы видна картинка с датой и кнопка «Обновить», живая карта не грузится', async () => {
     // Вид сохранён с прошлого раза: снимок уже от него, заново не снимаем.
     window.localStorage.setItem(MAP_VIEW_KEY, JSON.stringify({ center: [59.9, 30.3], zoom: 11 }));
@@ -345,9 +345,7 @@ describe('«Сегодня»: карта групп', () => {
 
   test('не удалось загрузить скрипт — сообщение, а не пустая карта', async () => {
     loadMock.mockRejectedValueOnce(new Error('нет сети'));
-    const user = userEvent.setup();
     const { box } = await openMap();
-    await user.click(await showButton(box));
     expect(await within(box).findByRole('alert')).toHaveTextContent('Не получилось загрузить карту');
   });
 });

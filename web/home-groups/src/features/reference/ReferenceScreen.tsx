@@ -1,4 +1,5 @@
-import { useCanChange } from '../../shared/access';
+import { useCanChange, useCanEditGroups } from '../../shared/access';
+import { GroupEditDialog } from '../manage/EditDialogs';
 import { GenderAiButton } from '../gender/GenderAiButton';
 import { useMemo, useState } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
@@ -118,6 +119,9 @@ function AddCoordinator() {
  */
 export function GroupsWorkplace() {
   const groups = useGroups();
+  const canEdit = useCanEditGroups();
+  const [editId, setEditId] = useState<number | null>(null);
+  const editing = groups.data?.items.find((g) => g.id === editId);
   const person = useMe().data?.person;
   const myName = person?.name ?? null;
   // Старший координатор и катализатор смотрят за всеми группами, даже если они ещё и координаторы своих.
@@ -130,20 +134,22 @@ export function GroupsWorkplace() {
     const mine = myGroupsPreset(myName);
     return { ...groupsConfig, presets: [mine, ...groupsConfig.presets], ...(coordinator ? { defaultFilters: mine.filters } : {}) };
   }, [myName, coordinator]);
-  return (
+  return (<>
     <EntityView
       key="groups"
       config={config}
       query={groups}
       items={groups.data?.items}
       renderCard={(g, close) => <GroupCard g={g} onClose={close} />}
+      onDoubleSelect={canEdit ? (key) => setEditId(Number(key)) : undefined}
       extra={
         <Collapsible title={ru.reference.map.title} className={styles.mapBlock}>
           <GroupsMap />
         </Collapsible>
       }
     />
-  );
+    {editing && canEdit && <GroupEditDialog g={editing} onClose={() => setEditId(null)} onSaved={() => setEditId(null)} />}
+  </>);
 }
 
 interface EntityViewProps<T> {
@@ -155,9 +161,10 @@ interface EntityViewProps<T> {
   extra?: React.ReactNode;
   /** Кнопки справа в строке инструментов (у координаторов — «Добавить координатора»). */
   actions?: React.ReactNode;
+  onDoubleSelect?: (key: string) => void;
 }
 
-function EntityView<T>({ config, query, items, renderCard, extra, actions }: EntityViewProps<T>) {
+function EntityView<T>({ config, query, items, renderCard, extra, actions, onDoubleSelect }: EntityViewProps<T>) {
   const nav = useAppNav();
   const { state, setState, columns } = useTableState(config);
   const [views, setViews] = useState<SavedView[]>(() => loadViews(config.id));
@@ -267,6 +274,7 @@ function EntityView<T>({ config, query, items, renderCard, extra, actions }: Ent
         titleOf={titleOf}
         onSort={sortBy}
         onSelect={nav.openRecord}
+        onDoubleSelect={onDoubleSelect}
       />
       {selected && renderCard(selected, nav.closeRecord)}
     </>

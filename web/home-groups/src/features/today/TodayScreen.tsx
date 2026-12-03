@@ -41,7 +41,7 @@ export function TodayContent({ data }: { data: TodayView; now?: Date }) {
       </div>
 
       {/* Карта сразу под виджетами: где группы есть физически, смотрят чаще, чем таблицу. */}
-      <GroupsMap />
+      <GroupsMap autoShow />
 
       <Collapsible title={ru.today.matrixTitle} storageKey={MATRIX_OPEN_KEY} className={`${styles.panel} ${styles.matrixPanel}`}>
         <Matrix data={data} prefs={prefs} onPrefs={setPrefs} selected={selected} onOpen={setSelected} />

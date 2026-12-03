@@ -18,6 +18,7 @@ interface ReferenceTableProps {
   titleOf: (key: string) => string;
   onSort: (column: string) => void;
   onSelect: (key: string) => void;
+  onDoubleSelect?: (key: string) => void;
 }
 
 /** С какой длины имя может не уместиться в ячейке (около 15 em) и нужна подсказка с полным именем. */
@@ -92,7 +93,7 @@ function strangeOf(row: Row): StrangeMark | null {
 const NUMERIC_ALIGN = new Set(['№', 'Мест свободно', 'Вместимость', 'Проверена, дн.', 'Здоровье', 'Групп', 'Участников', 'Подтверждено за 30 дн.', 'Заявка', 'В составе']);
 
 export function ReferenceTable(props: ReferenceTableProps) {
-  const { label, columns, groups, grouped, total, sort, selectedKey, titleOf, onSort, onSelect } = props;
+  const { label, columns, groups, grouped, total, sort, selectedKey, titleOf, onSort, onSelect, onDoubleSelect } = props;
   const shown = groups.reduce((n, g) => n + g.rows.length, 0);
   if (total > 0 && shown === 0) {
     return (
@@ -126,7 +127,7 @@ export function ReferenceTable(props: ReferenceTableProps) {
         </thead>
         <tbody>
           {groups.map((g) => (
-            <GroupRows key={g.key || '__empty'} g={g} grouped={grouped} {...{ columns, selectedKey, titleOf, onSelect }} />
+            <GroupRows key={g.key || '__empty'} g={g} grouped={grouped} {...{ columns, selectedKey, titleOf, onSelect, onDoubleSelect }} />
           ))}
         </tbody>
       </table>
@@ -141,6 +142,7 @@ function GroupRows({
   selectedKey,
   titleOf,
   onSelect,
+  onDoubleSelect,
 }: {
   g: RowGroup<Row>;
   grouped: boolean;
@@ -148,6 +150,7 @@ function GroupRows({
   selectedKey: string | null;
   titleOf: (key: string) => string;
   onSelect: (key: string) => void;
+  onDoubleSelect?: (key: string) => void;
 }) {
   return (
     <>
@@ -165,6 +168,7 @@ function GroupRows({
             key={key}
             className={`${styles.dataRow} ${selectedKey === key ? styles.selectedRow : ''}`}
             onClick={() => onSelect(key)}
+            onDoubleClick={() => onDoubleSelect?.(key)}
           >
             {columns.map((c, i) => (
               <td key={c} className={NUMERIC_ALIGN.has(c) ? styles.tdNum : undefined}>

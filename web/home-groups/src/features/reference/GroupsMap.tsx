@@ -38,7 +38,7 @@ const shotTime = (iso: string): string =>
 /** Снимок создаётся при первом открытии; карта, метки и фильтры работают без загрузки JS API.
  * «Обновить» фиксирует свежие координаты и открывает живую карту. Камерных групп нет никогда.
  */
-export function GroupsMap() {
+export function GroupsMap({ autoShow = false }: { autoShow?: boolean }) {
   const nav = useAppNav();
   const me = useMe();
   const queryClient = useQueryClient();
@@ -47,6 +47,7 @@ export function GroupsMap() {
   const [data, setData] = useState<readonly GroupItem[] | null>(mapSession.frozen);
   const [state, setState] = useState<'idle' | 'loading' | 'ready' | 'error'>(mapSession.live ? 'loading' : 'idle');
   const [snapshotError, setSnapshotError] = useState(false);
+  const autoAttempted = useRef(false);
   const [view, setViewState] = useState<MapView>(readMapView);
   const setView = useCallback((patch: Partial<MapView>) => {
     setViewState((v) => {
@@ -130,6 +131,14 @@ export function GroupsMap() {
   useEffect(() => {
     if (mapSession.live && apiKey && !ymaps) void startLive(false, false);
   }, [apiKey, ymaps, startLive]);
+
+  useEffect(() => {
+    const boot = config.data;
+    if (!autoShow || !boot?.apiKey || mapSession.live || ymaps || autoAttempted.current || state !== 'idle') return;
+    if (boot.staticReady && !snapshotError) return;
+    autoAttempted.current = true;
+    void startLive(true, false);
+  }, [autoShow, config.data, ymaps, state, snapshotError, startLive]);
 
   // Карта создаётся, когда скрипт загружен и контейнер уже на странице; при уходе со страницы уничтожается.
   useEffect(() => {

@@ -9,6 +9,25 @@ import { currentSearch, renderAt, stubFetchWithFixtures } from '../../test/rende
 afterEach(() => vi.unstubAllGlobals());
 
 describe('вкладка «Группы»', () => {
+  test('двойной щелчок по строке открывает форму правки группы', async () => {
+    stubFetchWithFixtures();
+    const user = userEvent.setup();
+    renderAt(<App />, '/?tab=groups');
+    const table = await screen.findByRole('table');
+    const row = within(table).getAllByRole('row').find((r) => r.querySelector('td'))!;
+    await user.dblClick(row);
+    expect(await screen.findByRole('dialog', { name: /Правка группы/ })).toBeInTheDocument();
+  });
+  test('двойной щелчок не открывает правку при входе только для чтения', async () => {
+    stubFetchWithFixtures({ me: () => new Response(JSON.stringify({ role: 'readonly' }), { status: 200, headers: { 'Content-Type': 'application/json' } }) });
+    const user = userEvent.setup();
+    renderAt(<App />, '/?tab=groups');
+    const table = await screen.findByRole('table');
+    const row = within(table).getAllByRole('row').find((r) => r.querySelector('td'))!;
+    await user.dblClick(row);
+    expect(screen.queryByRole('dialog', { name: /Правка группы/ })).not.toBeInTheDocument();
+  });
+
   test('стоит рядом с «Заявками» и показывает таблицу групп со свёрнутой картой (как в «Заявках»)', async () => {
     const fetchMock = stubFetchWithFixtures();
     const user = userEvent.setup();

@@ -3,6 +3,7 @@ import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { App } from '../../app/App';
+import { buildGroups, buildPeople } from '../../fixtures/build';
 import { buildCampaign } from '../../fixtures/campaign';
 import { currentSearch, makeClient, renderAt, stubFetchWithFixtures } from '../../test/render';
 import { getsOf, json, posts } from '../../test/calls';
@@ -102,17 +103,58 @@ describe('«Кампания»: плитки', () => {
     expect(valueOf(tiles, 'Зарегистрировано')).toHaveTextContent('с полной анкетой: 61');
     expect(valueOf(tiles, 'Наборов выдано')).toHaveTextContent('43');
     expect(valueOf(tiles, 'Бросили анкету')).toHaveTextContent('17');
-    expect(valueOf(tiles, 'Новых за компанию')).toHaveTextContent('14');
     expect(valueOf(tiles, 'День кампании')).toHaveTextContent('13 из 40');
   });
 
-  test('плитка «Новых за компанию» ведёт на «Заявки» с отбором «Статус = Новая»', async () => {
-    openCampaign();
+  test('плитка считает регистрации с 6 октября и открывает тот же список без старого поиска', async () => {
+    const people = buildPeople();
+    const entries = [
+      { fio: 'Тест Первый день', registrationNo: 901, date: '2026-10-06' },
+      { fio: 'Тест Позже', registrationNo: 902, date: '2026-11-03' },
+      { fio: 'Тест До открытия', registrationNo: 903, date: '2026-10-05' },
+      { fio: 'Тест Только заявка', registrationNo: null, date: '2026-10-06' },
+    ];
+    stubFetchWithFixtures({
+      campaign: () => json(view()),
+      people: () => json({
+        ...people,
+        items: entries.map((entry, i) => ({ ...people.items[i]!, ...entry })),
+      }),
+    });
+    renderAt(<App />, '/?tab=team&sec=campaign&q=Старый+поиск');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Новых за компанию: 14. Открыть список' }));
-    expect(await screen.findByRole('button', { name: 'Убрать отбор: Статус = Новая' })).toBeInTheDocument();
-    expect(currentSearch().get('tab')).toBe('requests');
-    expect(currentSearch().getAll('f')).toContain('Статус:eq:Новая');
+    await user.click(await screen.findByRole('button', { name: 'Новых за кампанию: 2. Открыть список' }));
+    expect(await screen.findByRole('button', { name: 'Открыть карточку: Тест Первый день' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Открыть карточку: Тест Позже' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Открыть карточку: Тест До открытия' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Открыть карточку: Тест Только заявка' })).not.toBeInTheDocument();
+    expect(currentSearch().get('tab')).toBe('reference');
+    expect(currentSearch().get('ent')).toBe('people');
+    expect(currentSearch().has('q')).toBe(false);
+  });
+
+  test('всего в группах считает уникальных людей действующих групп независимо от регистрации', async () => {
+    const people = buildPeople();
+    const groups = buildGroups();
+    const active = { ...groups.items[0]!, status: 'Функционирует' };
+    const second = { ...groups.items[1]!, status: 'Функционирует' };
+    const paused = { ...groups.items[2]!, status: 'На паузе' };
+    stubFetchWithFixtures({
+      campaign: () => json(view()),
+      groups: () => json({ ...groups, items: [active, second, paused] }),
+      people: () => json({
+        ...people,
+        items: [
+          { ...people.items[0]!, groups: [active.code, second.code], leads: [], registrationNo: null },
+          { ...people.items[1]!, groups: [], leads: [{ groupId: active.id, code: active.code, role: 'leader' }] },
+          { ...people.items[2]!, groups: [paused.code], leads: [] },
+          { ...people.items[3]!, groups: [], leads: [] },
+        ],
+      }),
+    });
+    renderAt(<App />, '/?tab=team&sec=campaign');
+    const tiles = await region('Итоги кампании');
+    await waitFor(() => expect(valueOf(tiles, 'Всего в группах')).toHaveTextContent('2'));
   });
 
   test.each([

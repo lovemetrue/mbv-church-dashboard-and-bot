@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { CampaignView } from '@contracts';
 import { ru } from '../../shared/i18n/ru';
+import { useGroups, usePeople } from '../../shared/api/queries';
+import type { Filter } from '../../shared/filters';
 import { useAppNav } from '../../shared/nav';
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui';
 import { KitsIssuedModal } from '../kits/KitsIssuedModal';
@@ -9,6 +11,13 @@ import styles from './Campaign.module.css';
 import { isNotConfigured, useCampaign } from './useCampaign';
 
 const t = ru.campaign;
+
+// Дата публичного открытия регистрации на кампанию «40 дней молитвы».
+const REGISTRATION_START = '2026-10-06';
+const campaignPeopleFilters = [
+  { field: '№', op: 'filled', value: '' },
+  { field: 'Дата', op: 'ge', value: REGISTRATION_START },
+] satisfies Filter[];
 
 /**
  * Раздел «Кампания «40 дней»» в «Команде»: только чтение. Если фоновое обновление не удалось, а прежние
@@ -40,9 +49,29 @@ export function CampaignContent({ data }: { data: CampaignView }) {
   // Список выданных открывается плиткой и грузится, только пока окно на экране.
   const [kitsOpen, setKitsOpen] = useState(false);
   const nav = useAppNav();
+  const people = usePeople();
+  const groups = useGroups();
+  const newRegistrations = people.data?.items.filter(
+    (person) => person.registrationNo !== null && person.date !== null && person.date >= REGISTRATION_START,
+  ).length;
+  const activeGroupCodes = new Set(groups.data?.items
+    .filter((group) => group.status === 'Функционирует')
+    .map((group) => group.code));
+  const totalInGroups = groups.data && people.data?.items.filter(
+    (person) => person.groups.some((code) => activeGroupCodes.has(code))
+      || person.leads.some(({ code }) => activeGroupCodes.has(code)),
+  ).length;
   return (
     <div className={styles.page}>
-      <Tiles data={data} onOpenKits={() => setKitsOpen(true)} onOpenRequests={() => nav.goCampaignRequests()} />
+      <Tiles
+        data={data}
+        newRegistrations={newRegistrations}
+        totalInGroups={totalInGroups}
+        groupsUnavailable={totalInGroups === undefined && (people.isError || groups.isError)}
+        peopleUnavailable={people.isError && !people.data}
+        onOpenKits={() => setKitsOpen(true)}
+        onOpenRegistrations={() => nav.goPeople(campaignPeopleFilters)}
+      />
       {kitsOpen && <KitsIssuedModal onClose={() => setKitsOpen(false)} />}
       <div className={styles.grid}>
         <MdgSection mdg={data.mdg} />

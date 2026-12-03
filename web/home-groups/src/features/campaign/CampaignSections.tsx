@@ -25,8 +25,16 @@ function dayText(day: CampaignView['day']): string {
   return day.state === 'до старта' ? t.dayBefore : t.dayFinished;
 }
 
-/** Пять плиток сверху. Подпись идёт первой в разметке (список определений), число — под ней. */
-export function Tiles({ data, onOpenKits, onOpenRequests }: { data: CampaignView; onOpenKits: () => void; onOpenRequests: () => void }) {
+/** Плитки сверху. Подпись идёт первой в разметке (список определений), число — под ней. */
+export function Tiles({ data, newRegistrations, totalInGroups, peopleUnavailable, groupsUnavailable, onOpenKits, onOpenRegistrations }: {
+  data: CampaignView;
+  newRegistrations: number | undefined;
+  peopleUnavailable: boolean;
+  groupsUnavailable: boolean;
+  totalInGroups: number | undefined;
+  onOpenKits: () => void;
+  onOpenRegistrations: () => void;
+}) {
   const p = data.participants;
   return (
     <section aria-label={t.tilesLabel}>
@@ -50,13 +58,20 @@ export function Tiles({ data, onOpenKits, onOpenRequests }: { data: CampaignView
           <dd className={`${styles.tileNum} ${p.unfinished > 0 ? styles.warn : ''} num`}>{p.unfinished}</dd>
         </div>
         <div className={styles.tile}>
-          <dt className={styles.tileLabel}>{t.tileNewRequests}</dt>
+          <dt className={styles.tileLabel}>{t.tileNewRegistrations}</dt>
           <dd className={styles.tileNum}>
-            <button type="button" className={`${styles.tileButton} num`} aria-label={t.requestsOpenLabel(data.newRequests)} onClick={onOpenRequests}>
-              {data.newRequests}
-            </button>
+            {newRegistrations === undefined ? '—' : (
+              <button type="button" className={`${styles.tileButton} num`} aria-label={t.registrationsOpenLabel(newRegistrations)} onClick={onOpenRegistrations}>
+                {newRegistrations}
+              </button>
+            )}
           </dd>
-          <dd className={styles.tileSub}>{t.requestsOpenHint}</dd>
+          <dd className={styles.tileSub}>{peopleUnavailable ? t.peopleCountUnavailable : t.registrationsOpenHint}</dd>
+        </div>
+        <div className={styles.tile}>
+          <dt className={styles.tileLabel}>{t.tileTotalInGroups}</dt>
+          <dd className={`${styles.tileNum} num`}>{totalInGroups ?? '—'}</dd>
+          <dd className={styles.tileSub}>{groupsUnavailable ? t.groupsCountUnavailable : t.totalInGroupsHint}</dd>
         </div>
         <div className={styles.tile}>
           <dt className={styles.tileLabel}>{t.tileDay}</dt>

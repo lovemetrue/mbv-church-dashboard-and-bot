@@ -66,14 +66,14 @@ describe('«Заявки»: вкладки по виду обращения', ()
     expect(within(switchEl()).getByRole('button', { name: 'Хотят в группу' })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('на кнопке вида видны значок, название и число', async () => {
+  test('на кнопке вида видны значок и число, название доступно в подсказке', async () => {
     stubFetchWithFixtures();
     renderAt(<App />, '/?tab=requests&view=members');
     await screen.findByRole('group', { name: 'Фильтр по состоянию обращения' });
     const members = within(switchEl()).getByRole('button', { name: 'Уже состоят (4)' });
     expect(members).toHaveAttribute('title', 'Уже состоят (4)');
     expect(members.querySelector('svg')).not.toBeNull();
-    expect(members.textContent).toBe('Уже состоят4');
+    expect(members.textContent).toBe('4');
   });
 
   test('карта доступна в строке инструментов и раскрывается только по нажатию', async () => {
@@ -374,9 +374,9 @@ describe('«Другие обращения»: карточка', () => {
     expect(await screen.findByText(/Обращения нет в этом списке/)).toBeInTheDocument();
   });
 
-  test('без выбранного обращения справа подсказка', async () => {
+  test('без выбранного обращения правая панель скрыта', async () => {
     await openOthers();
-    expect(screen.getByText('Выберите обращение в списке.')).toBeInTheDocument();
+    expect(screen.queryByText('Выберите обращение в списке.')).not.toBeInTheDocument();
   });
 
   test('кнопка «Удалить заявку» видна полному входу', async () => {

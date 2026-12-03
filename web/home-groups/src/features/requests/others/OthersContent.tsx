@@ -91,7 +91,7 @@ export function OthersContent({
   }, [selectedView, kind, update]);
 
   return (
-    <div className={styles.work}>
+    <div className={nav.requestId == null ? undefined : styles.work}>
       <div className={styles.main}>
         <ViewSwitch view={kind} others={data.others} items={data.items} onChange={nav.setView} />
         <ClosedNote note={note} onHide={onHideNote} />
@@ -140,11 +140,7 @@ export function OthersContent({
             <EmptyState>{t.notFound}</EmptyState>
           </aside>
         )
-      ) : (
-        <aside className={styles.placeholder}>
-          <EmptyState hint={t.emptyPaneHint}>{t.emptyPane}</EmptyState>
-        </aside>
-      )}
+      ) : null}
     </div>
   );
 }

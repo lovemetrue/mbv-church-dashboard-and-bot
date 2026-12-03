@@ -111,9 +111,13 @@ export function MatchingBar({
   matching,
   assistant,
   changed = [],
+  controlsId,
+  controlsOpen,
 }: {
   matching: MatchingStatus;
   assistant: AssistantStatus;
+  controlsId: string;
+  controlsOpen: boolean;
   /** Открытые заявки, чьи данные изменились после закрепления предложения. */
   changed?: readonly RequestItem[];
 }) {
@@ -131,26 +135,28 @@ export function MatchingBar({
 
   return (
     <>
-      <Popover label={m.button} badge={matching.waiting || undefined} title={m.title}>
-        <MatchingBlock matching={matching} act={act} busy={busy} onRerun={() => setConfirming(true)} />
-      </Popover>
-      {showHelper && dock && canChange(me.data) && (
-        <button
-          type="button"
-          className={styles.helperIcon}
-          title={helperLabel}
-          aria-label={helperLabel}
-          aria-busy={dock.review.pending}
-          onClick={() => dock.open('review')}
-        >
-          <span aria-hidden="true">✦</span>
-          {assistant.available && assistant.enabled && assistant.review.length > 0 && (
-            <span aria-hidden="true" className={styles.helperBadge}>
-              {assistant.review.length}
-            </span>
-          )}
-        </button>
-      )}
+      <div id={controlsId} hidden={!controlsOpen} className={styles.matchingExtra}>
+        <Popover label={m.button} badge={matching.waiting || undefined} title={m.title}>
+          <MatchingBlock matching={matching} act={act} busy={busy} onRerun={() => setConfirming(true)} />
+        </Popover>
+        {showHelper && dock && canChange(me.data) && (
+          <button
+            type="button"
+            className={styles.helperIcon}
+            title={helperLabel}
+            aria-label={helperLabel}
+            aria-busy={dock.review.pending}
+            onClick={() => dock.open('review')}
+          >
+            <span aria-hidden="true">✦</span>
+            {assistant.available && assistant.enabled && assistant.review.length > 0 && (
+              <span aria-hidden="true" className={styles.helperBadge}>
+                {assistant.review.length}
+              </span>
+            )}
+          </button>
+        )}
+      </div>
       {/* Заявки, чьи данные поправили после закрепления: их предложения устарели, но молча не меняются. */}
       {changed.length > 0 && (
         <button type="button" className={`${styles.matchingWarnLink} ${styles.matchingWarn}`} title={m.dataChangedHint} onClick={() => setListing(true)}>

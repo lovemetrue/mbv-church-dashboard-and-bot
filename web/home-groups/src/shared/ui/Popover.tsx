@@ -10,7 +10,7 @@ interface PopoverProps {
   badge?: ReactNode;
   /** Доступное имя всплывающего окна. */
   title: string;
-  children: ReactNode;
+  children: ReactNode | ((close: () => void) => ReactNode);
 }
 
 /**
@@ -71,7 +71,7 @@ export function Popover({ label, badge, title, children }: PopoverProps) {
               на телефоне она перекрывала экран, а закрыть шторку было нечем. */}
           <div className={styles.scrim} aria-hidden="true" onClick={close} />
           <div ref={panelRef} id={id} className={styles.panel} role="dialog" aria-label={title} tabIndex={-1}>
-            {children}
+            {typeof children === 'function' ? children(close) : children}
             <div className={styles.footer}>
               <Button size="sm" variant="primary" onClick={close}>
                 {ru.common.done}

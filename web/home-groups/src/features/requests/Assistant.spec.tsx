@@ -31,7 +31,7 @@ beforeEach(() => {
 async function openRequests(overrides: Parameters<typeof stubFetchWithFixtures>[0] = {}, role: 'admin' | 'super' = 'admin') {
   const fetchMock = stubFetchWithFixtures({ me: () => json({ role }), ...overrides });
   renderAt(<App />, '/?tab=requests', client);
-  // ✦ живёт в строке инструментов «Заявок», рядом с кнопкой «Подбор».
+  await userEvent.setup().click(await screen.findByRole('button', { name: 'Ещё инструменты' }));
   const block = await screen.findByRole('group', { name: 'Отбор списка заявок' });
   return { fetchMock, block };
 }

@@ -17,7 +17,7 @@ const LABEL: Record<OtherView, (n: number) => string> = {
   cancelled: ru.requests.view.cancelled,
 };
 
-/** Виды обращений подписаны и показывают число открытых; поиск отдельно показывает найденное.
+/** Виды обращений показывают значки и счётчики; поиск отдельно показывает найденное.
  * У аннулированных число всех заявок, вкладка скрыта, пока таких нет.
  */
 export function ViewSwitch({
@@ -38,7 +38,7 @@ export function ViewSwitch({
   const open = others.filter((o) => o.state === 'open');
   const hit = search.trim() ? others.filter((o) => matchesOtherSearch(o, search)) : null;
   const shown = OTHER_VIEWS.filter((v) => v !== 'cancelled' || view === 'cancelled' || count(v, others) > 0);
-  // Полное название остаётся именем кнопки и подсказкой; на кнопке видны название и счётчик.
+  // Полное название остаётся именем кнопки и подсказкой; на кнопке видны значок и счётчик.
   const tabs: { v: RequestsView; label: string; n: number | null; found: number | null }[] = [
     { v: 'wait', label: ru.requests.view.wait, n: null, found: hit ? searchRequests(items, search).length : null },
     ...shown.map((v) => {
@@ -56,7 +56,6 @@ export function ViewSwitch({
             <Chip key={v} shape="block" pressed={view === v} onClick={() => onChange(v)} aria-label={name} title={name}>
               <span className={styles.viewTab}>
                 <Icon />
-                <span>{label.replace(/ \(\d+\)$/, '')}</span>
                 <span className={styles.viewCount}>{n ?? items.filter((item) => item.bucket !== 'cancelled').length}</span>
                 {found !== null && <span className={styles.viewFound}>{ru.requests.view.foundShort(found)}</span>}
               </span>

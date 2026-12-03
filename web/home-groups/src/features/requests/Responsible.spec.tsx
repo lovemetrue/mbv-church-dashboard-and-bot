@@ -100,7 +100,8 @@ describe('«Заявки»: отбор «В работе у» (экран)', () 
     const bar = screen.getByRole('group', { name: 'Фильтр по состоянию заявки' });
     expect(within(bar).getByRole('button', { name: /^Все/ })).toHaveTextContent(`Все${c.all}`);
     expect(within(bar).getByRole('button', { name: /^К обзвону/ })).toHaveTextContent(`К обзвону${c.queue}`);
-    expect(within(bar).getByRole('button', { name: /^Нужна помощь/ })).toHaveTextContent(`${c.human}`);
+    await userEvent.setup().click(within(bar).getByRole('button', { name: /^Другие статусы/ }));
+    expect(within(screen.getByRole('dialog', { name: 'Другие статусы' })).getByRole('button', { name: /^Нужна помощь/ })).toHaveTextContent(`${c.human}`);
   });
 
   test('отбор действует вместе с поиском и чипом', async () => {
@@ -108,7 +109,8 @@ describe('«Заявки»: отбор «В работе у» (экран)', () 
     const user = userEvent.setup();
     renderAt(<App />, '/?tab=requests&resp=' + encodeURIComponent('Пётр Г.'));
     await screen.findByRole('list', { name: 'Список заявок' });
-    await user.click(screen.getByRole('button', { name: /^Нужна помощь/ }));
+    await user.click(screen.getByRole('button', { name: /^Другие статусы/ }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Другие статусы' })).getByRole('button', { name: /^Нужна помощь/ }));
     expect(currentSearch().get('resp')).toBe('Пётр Г.');
     const expected = filterByBucket(filterByResponsible(items, 'Пётр Г.'), 'human');
     expect(rowsOf()).toHaveLength(expected.length);

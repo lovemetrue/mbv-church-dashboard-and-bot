@@ -12,6 +12,8 @@ describe('шкала возраста группы', () => {
     expect(change).toHaveBeenLastCalledWith('30-55');
     fireEvent.change(screen.getByRole('slider', { name: 'Возраст до' }), { target: { value: '12' } });
     expect(change).toHaveBeenLastCalledWith('30+');
+    expect(screen.getByRole('slider', { name: 'Возраст до' })).toHaveAttribute('aria-valuetext', 'без верхней границы');
+    expect(screen.getAllByText('∞')).toHaveLength(2);
   });
   test('нестандартное сохранённое значение не меняется при открытии', () => {
     const change = vi.fn();

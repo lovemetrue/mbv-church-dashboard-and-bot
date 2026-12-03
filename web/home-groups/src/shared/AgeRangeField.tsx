@@ -53,16 +53,16 @@ export function AgeRangeField({ value, onChange, disabled = false }: { value: st
     {value && !active && <p className={styles.hint}>Сохранённый возраст: {value}. Он не изменится, пока вы не выберете новые границы.</p>}
     <div className={styles.values}>
       <span>От: <b>{active ? from : 'не указан'}</b></span>
-      <span>До: <b>{active ? (to === 120 ? '65+' : to) : 'не указан'}</b></span>
+      <span>До: <b>{active ? (to === 120 ? '∞' : to) : 'не указан'}</b></span>
       <button type="button" disabled={disabled} onClick={() => { setActive(false); onChange(''); }}>Не указан</button>
     </div>
     <div className={`${styles.slider} ${startIndex === endIndex ? styles.overlap : ''}`}>
       <div className={styles.track} />
       <div className={styles.selected} style={{ left: percent(startIndex), right: `${100 - endIndex / (stops.length - 1) * 100}%` }} />
       <input type="range" min={0} max={stops.length - 1} step={1} value={startIndex} disabled={disabled} aria-label="Возраст от" aria-valuetext={String(from)} onChange={(e) => { const low = stops[Number(e.target.value)]!; update(Math.min(low, 65), Math.max(Math.min(low, 65), to)); }} />
-      <input type="range" min={0} max={stops.length - 1} step={1} value={endIndex} disabled={disabled} aria-label="Возраст до" aria-valuetext={to === 120 ? '65 и старше' : String(to)} onChange={(e) => { const high = stops[Number(e.target.value)]!; update(Math.min(from, high), high); }} />
+      <input type="range" min={0} max={stops.length - 1} step={1} value={endIndex} disabled={disabled} aria-label="Возраст до" aria-valuetext={to === 120 ? 'без верхней границы' : String(to)} onChange={(e) => { const high = stops[Number(e.target.value)]!; update(Math.min(from, high), high); }} />
     </div>
-    <div className={styles.ticks} aria-hidden="true">{AGE_STOPS.map((n) => <span key={n} style={{ left: percent(stops.indexOf(n)) }}>{n === 120 ? '65+' : n}</span>)}</div>
-    <p className={styles.hint}>Передвиньте бегунки: указанные границы входят в диапазон, «65+» означает без верхней границы.</p>
+    <div className={styles.ticks} aria-hidden="true">{AGE_STOPS.map((n) => <span key={n} style={{ left: percent(stops.indexOf(n)) }}>{n === 120 ? '∞' : n}</span>)}</div>
+    <p className={styles.hint}>Передвиньте бегунки: указанные границы входят в диапазон, «∞» означает без верхней границы.</p>
   </fieldset>;
 }

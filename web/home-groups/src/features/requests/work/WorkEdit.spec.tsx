@@ -60,9 +60,9 @@ describe('Карточка заявки: карандаш «Править да�
     expect(within(dialog).queryByRole('textbox', { name: 'Ходит в группу' })).not.toBeInTheDocument();
   });
 
-  test('карточка заявки показывает поля из таблицы церкви, а заметку и «Дополнительно» — отдельными строками', async () => {
+  test('карточка показывает комментарий и «Дополнительно» в одном блоке с исходными переносами', async () => {
     const table = {
-      note: 'звонить вечером', source: null, ministry: 'Колизей 13:00', extra: 'из таблицы', recommended: 'Ольга К.',
+      note: 'звонить вечером\nпосле работы', source: null, ministry: 'Колизей 13:00', extra: 'из таблицы', recommended: 'Ольга К.',
       recommendedAt: '2026-09-01', finalGroup: 'Ольга К.', attendance: 'ходит',
     };
     stubFetchWithFixtures({ requests: () => json(viewWith(5, { note: 'звонить вечером | из таблицы', table })) });
@@ -72,8 +72,12 @@ describe('Карточка заявки: карандаш «Править да�
     expect(row('Рекомендованная группа')).toHaveTextContent('Ольга К. · 01.09.2026');
     expect(row('Ходит в группу')).toHaveTextContent('Ольга К.');
     expect(row('Контроль посещения')).toHaveTextContent('ходит');
-    expect(row('Заметка')).toHaveTextContent(/^звонить вечером$/);
-    expect(row('Дополнительно')).toHaveTextContent('из таблицы');
+    expect(Array.from(row('Комментарий')!.querySelectorAll('p'), p => p.textContent)).toEqual([
+      'звонить вечером\nпосле работы', 'из таблицы',
+    ]);
+    for (const label of ['Заметка', 'Дополнительно']) {
+      expect(within(card).queryByText(label, { selector: 'dt' })).not.toBeInTheDocument();
+    }
   });
 
   test('поля из таблицы церкви предзаполнены и уходят только изменённые; заметка — без «Дополнительно»', async () => {
@@ -84,7 +88,7 @@ describe('Карточка заявки: карандаш «Править да�
     const { fetchMock, user, dialog } = await openEdit(5, {
       requests: () => json(viewWith(5, { phone: PHONE, note: 'звонить вечером | из таблицы', table })),
     });
-    // Показ склеивает заметку и «Дополнительно», а в форме они порознь: иначе сохранение заметки задвоило бы «Дополнительно».
+    // В форме остаются исходные значения из двух полей.
     expect(within(dialog).getByRole('textbox', { name: 'Комментарий' })).toHaveValue('звонить вечером');
     expect(within(dialog).getByRole('textbox', { name: 'Дополнительно' })).toHaveValue('из таблицы');
     expect(within(dialog).getByRole('textbox', { name: 'Служение' })).toHaveValue('Колизей 13:00');
@@ -94,6 +98,22 @@ describe('Карточка заявки: карандаш «Править да�
     await user.click(within(dialog).getByRole('button', { name: 'Сохранить' }));
     await waitFor(() => expect(posts(fetchMock)).toHaveLength(1));
     expect(posts(fetchMock)[0]!.body).toEqual({ fields: { recommended: 'Иван Петров', recommendedAt: '2026-09-01', attendance: 'ходит' } });
+  });
+
+  test.each([
+    ['Комментарий', 'note'],
+    ['Дополнительно', 'extra'],
+  ])('правка поля «%s» сохраняет только это поле', async (label, field) => {
+    const table = { ...fixtureItem(5).table, note: 'старый комментарий', extra: 'старое дополнение' };
+    const { fetchMock, user, dialog } = await openEdit(5, {
+      requests: () => json(viewWith(5, { phone: PHONE, table })),
+    });
+    const input = within(dialog).getByRole('textbox', { name: label });
+    await user.clear(input);
+    await user.type(input, 'новый текст');
+    await user.click(within(dialog).getByRole('button', { name: 'Сохранить' }));
+    await waitFor(() => expect(posts(fetchMock)).toHaveLength(1));
+    expect(posts(fetchMock)[0]!.body).toEqual({ fields: { [field]: 'новый текст' } });
   });
 
   test('семейное положение: варианты подписаны по полу, исходный текст — подсказкой и в форму не уходит', async () => {

@@ -532,8 +532,7 @@ export function RequestCard({
     { label: ru.requests.source, value: r.source },
     { label: ru.requests.status, value: r.status },
     ...(r.waitingDays != null ? [{ label: ru.requests.waiting, value: `${r.waitingDays} дн.` }] : []),
-    // Ответственный и «Дополнительно» — в сводке шапки, повторять их здесь не нужно.
-    ...tableRows(r.table, { finalGroup: r.bucket !== 'done', skipExtra: true }),
+    ...tableRows(r.table, { finalGroup: r.bucket !== 'done' }),
   ];
   return (
     <Drawer
@@ -554,6 +553,7 @@ export function RequestCard({
             district={r.district}
             responsible={r.responsible}
             schedule={scheduleText(r.scheduleInfo.text, r.days, r.slot)}
+            note={r.table.note}
             extra={r.table.extra}
           />
         </>

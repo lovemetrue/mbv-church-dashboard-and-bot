@@ -1352,6 +1352,8 @@ export interface GroupMember {
   /** Когда направлен (`placed`, если известно) или вступил (`manual`); ISO-дата. */
   date: string | null;
   note: string | null;
+  /** У ручной записи, если этого же человека также утвердили в группу через заявку. */
+  placement?: { requestId: number; date: string | null };
   /** Коды других групп, где этот человек тоже есть (совпал телефон, а без телефона — ФИО): повод проверить. */
   alsoIn: string[];
 }

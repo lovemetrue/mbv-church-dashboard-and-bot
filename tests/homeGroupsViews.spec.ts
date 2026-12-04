@@ -1645,13 +1645,24 @@ describe('состав групп', () => {
     expect(views.groups.items[0]!.members).toEqual([]);
   });
 
-  test('человек и утверждён, и внесён вручную в одну группу — в составе одна строка, ручная', () => {
+  test('для одной карточки человека остаётся ручная строка со ссылкой на последнее направление', () => {
     const { views } = build({
       groups: [group({ id: 1 })],
-      requests: [request({ id: 1, user_id: 5, status: 'Исполнена', group_id: 1, fio: 'Мария' })],
+      requests: [
+        request({ id: 1, user_id: 5, status: 'Исполнена', group_id: 1, fio: 'Мария' }),
+        request({ id: 2, user_id: 5, status: 'Исполнена', group_id: 1, fio: 'Мария' }),
+        request({ id: 3, user_id: 6, status: 'Исполнена', group_id: 1, fio: 'Анна', phone: '+79215550011' }),
+        request({ id: 4, user_id: 6, status: 'Исполнена', group_id: 1, fio: 'Анна', phone: '+79215550011' }),
+        request({ id: 5, user_id: 7, status: 'Исполнена', group_id: 1, fio: 'Другая Анна', phone: '+79215550011' }),
+      ],
+      audit: [{ entity_id: 1, at: new Date('2026-10-09T10:00:00Z'), actor: 'a', action: 'request.approve', after: { group_id: 1 }, note: null }],
       members: [manual(7, 1, 'u5', 'Мария', null, '2026-09-01')],
     });
-    expect(views.groups.items[0]!.members.map((m) => m.kind)).toEqual(['manual']);
+    expect(views.groups.items[0]!.members).toMatchObject([
+      { kind: 'placed', id: 4, personKey: 'u6' },
+      { kind: 'placed', id: 5, personKey: 'u7' },
+      { kind: 'manual', id: 7, personKey: 'u5', date: '2026-09-01', placement: { requestId: 1, date: '2026-10-09' } },
+    ]);
   });
 
   test('человек в нескольких группах помечается: по телефону, а без телефона — по ключу справочника', () => {

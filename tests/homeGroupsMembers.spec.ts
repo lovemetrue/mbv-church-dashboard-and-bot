@@ -217,4 +217,24 @@ describe('справочник людей и составы в представ�
     await svcc.placement.reopen(r, 'boss');
     expect((await svcc.views()).groups.items.find((x) => x.id === g)!.members).toEqual([]);
   });
+
+  test('утверждение существующего участника сохраняет ручную запись и добавляет к ней заявку', async () => {
+    const g = await seedGroup();
+    const u = await seedUser();
+    const { rows: [request] } = await db.query<{ id: number }>(
+      `INSERT INTO requests (user_id, type, status, fio, origin, responsible)
+       VALUES ($1, 'join_group', 'Новая', 'Мария', 'ui', 'Анна') RETURNING id`, [u],
+    );
+    const svcc = composeService(db, engine, { defaultCapacity: 10, ttlMs: 0 });
+    const manual = await svcc.members.add(g, { personKey: `u${u}`, joinedOn: '2026-09-01', note: 'Ходит с осени' }, 'a');
+    if (!manual.ok) throw new Error('Ручная запись не добавилась');
+    const members = async () => (await svcc.views()).groups.items.find((x) => x.id === g)!.members;
+    const manualRow = { kind: 'manual', id: manual.id, personKey: `u${u}`, date: '2026-09-01', note: 'Ходит с осени' };
+    expect(await svcc.placement.approve(request!.id, g, 'boss', { force: true, defaultCapacity: 10 })).toEqual({ ok: true });
+    expect(await members()).toMatchObject([{ ...manualRow, placement: { requestId: request!.id, date: expect.any(String) } }]);
+    expect(await svcc.placement.reopen(request!.id, 'boss')).toEqual({ ok: true });
+    const afterReopen = await members();
+    expect(afterReopen).toMatchObject([manualRow]);
+    expect(afterReopen[0]).not.toHaveProperty('placement');
+  });
 });

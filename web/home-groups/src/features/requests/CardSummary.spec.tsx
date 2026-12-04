@@ -12,22 +12,22 @@ const summaryOf = (card: HTMLElement) => within(within(card).getByRole('banner')
 const rowOf = (root: HTMLElement, label: string) => within(root).getByText(label, { selector: 'dt' }).nextElementSibling!;
 
 describe('CardSummary: сводка в шапке', () => {
-  test('адрес с районом, ответственный и время — строками; «Дополнительно» есть, когда заполнено', () => {
-    render(<CardSummary address="Малая Бухарестская, 12" district="Фрунзенский" responsible="Анна Л." schedule="вт вечером" extra="из таблицы" />);
+  test('адрес с районом, ответственный и время — строками; одно заполненное поле показано в комментарии', () => {
+    render(<CardSummary address="Малая Бухарестская, 12" district="Фрунзенский" responsible="Анна Л." schedule="вт вечером" note={null} extra="из таблицы" />);
     const s = screen.getByRole('group', { name: 'Сводка' });
     expect(rowOf(s, 'Адрес')).toHaveTextContent('Малая Бухарестская, 12 · Фрунзенский');
     expect(rowOf(s, 'Ответственный')).toHaveTextContent('Анна Л.');
     expect(rowOf(s, 'Время')).toHaveTextContent('вт вечером');
-    expect(rowOf(s, 'Дополнительно')).toHaveTextContent('из таблицы');
+    expect(rowOf(s, 'Комментарий')).toHaveTextContent('из таблицы');
   });
 
-  test('без адреса и ответственного — «адрес не указан» и «не назначен», пустые время и «Дополнительно» не показываются', () => {
-    render(<CardSummary address={null} responsible={null} schedule={null} extra={null} />);
+  test('без адреса и ответственного — «адрес не указан» и «не назначен», пустые время и комментарий не показываются', () => {
+    render(<CardSummary address={null} responsible={null} schedule={null} note="  " extra={null} />);
     const s = screen.getByRole('group', { name: 'Сводка' });
     expect(rowOf(s, 'Адрес')).toHaveTextContent('адрес не указан');
     expect(rowOf(s, 'Ответственный')).toHaveTextContent('не назначен');
     expect(within(s).queryByText('Время')).not.toBeInTheDocument();
-    expect(within(s).queryByText('Дополнительно')).not.toBeInTheDocument();
+    expect(within(s).queryByText('Комментарий')).not.toBeInTheDocument();
   });
 
   test('время: слова человека, а без них — дни и часть дня', () => {
@@ -50,13 +50,13 @@ describe('Карточка заявки: сводка в шапке и «Кон�
     table: { ...fixtureItem(5).table, extra: 'ходит с мужем' },
   };
 
-  test('в шапке адрес с районом по нему, ответственный и «Дополнительно», а «Место» остаётся в «Контактах»', async () => {
+  test('в шапке адрес с районом по нему, ответственный и комментарий, а «Место» остаётся в «Контактах»', async () => {
     stubFetchWithFixtures({ requests: () => json(viewWith(5, patch)) });
     const card = await openCard(5);
     const s = summaryOf(card);
     expect(rowOf(s, 'Адрес')).toHaveTextContent('Лесной проспект, 5 · Выборгский');
     expect(rowOf(s, 'Ответственный')).toHaveTextContent('Пётр Г.');
-    expect(rowOf(s, 'Дополнительно')).toHaveTextContent('ходит с мужем');
+    expect(rowOf(s, 'Комментарий')).toHaveTextContent('ходит с мужем');
     const contacts = within(card).getByRole('heading', { name: 'Контакты' }).closest('section')!;
     expect(within(contacts).getByText('Место', { selector: 'dt' })).toBeInTheDocument();
     expect(within(contacts).queryByText('Ответственный')).not.toBeInTheDocument();

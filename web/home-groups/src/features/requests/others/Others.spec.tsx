@@ -1040,16 +1040,21 @@ describe('«Другие обращения»: «Разобрать все го�
 });
 
 describe('«Другие обращения»: сводка в шапке карточки', () => {
-  test('адрес, ответственный, время и «Дополнительно» — в шапке, а в «Контактах» их нет', async () => {
-    const o = { ...fixtureOther(211), address: 'Невский, 10', schedule: 'по средам', responsible: 'Анна Л.', table: { ...fixtureOther(211).table, extra: 'есть машина' } };
+  test('адрес, ответственный, время и оба текста комментария — в шапке', async () => {
+    const o = {
+      ...fixtureOther(211), address: 'Невский, 10', schedule: 'по средам', responsible: 'Анна Л.',
+      table: { ...fixtureOther(211).table, note: 'звонить в среду', extra: 'есть машина' },
+    };
     const { card } = await openOtherCard(211, { requests: () => json(viewWithOthers(OTHERS.map((x) => (x.id === 211 ? o : x)))) });
     const s = within(within(card).getByRole('banner')).getByRole('group', { name: 'Сводка' });
     const row = (label: string) => within(s).getByText(label, { selector: 'dt' }).nextElementSibling;
     expect(row('Адрес')).toHaveTextContent('Невский, 10');
     expect(row('Ответственный')).toHaveTextContent('Анна Л.');
     expect(row('Время')).toHaveTextContent('по средам');
-    expect(row('Дополнительно')).toHaveTextContent('есть машина');
+    expect(Array.from(row('Комментарий')!.querySelectorAll('p'), p => p.textContent)).toEqual(['звонить в среду', 'есть машина']);
     const contacts = within(card).getByRole('heading', { name: 'Контакты' }).closest('section')!;
-    for (const label of ['Ответственный', 'Дополнительно']) expect(within(contacts).queryByText(label)).not.toBeInTheDocument();
+    for (const label of ['Ответственный', 'Комментарий', 'Заметка', 'Дополнительно']) {
+      expect(within(contacts).queryByText(label, { selector: 'dt' })).not.toBeInTheDocument();
+    }
   });
 });

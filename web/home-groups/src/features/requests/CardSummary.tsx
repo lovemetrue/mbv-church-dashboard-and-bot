@@ -12,7 +12,8 @@ export interface CardSummaryData {
   responsible: string | null;
   /** Удобное время одной строкой. */
   schedule: string | null;
-  /** «Дополнительно» из таблицы церкви. */
+  /** Исходные значения из двух независимых полей заявки. */
+  note: string | null;
   extra: string | null;
 }
 
@@ -27,10 +28,10 @@ export function scheduleText(
 }
 
 /**
- * Сводка под статусом в шапке карточки: адрес и район по нему, ответственный, удобное время, «Дополнительно».
+ * Сводка под статусом в шапке карточки, включая общий блок комментария.
  * Только для чтения: править — в карточке («Параметры» с карандашами). Длинное переносится, а не раздувает шапку.
  */
-export function CardSummary({ address, district, responsible, schedule, extra }: CardSummaryData) {
+export function CardSummary({ address, district, responsible, schedule, note, extra }: CardSummaryData) {
   const row = (label: string, value: ReactNode, muted = false) => (
     <div className={styles.summaryRow}>
       <dt>{label}</dt>
@@ -43,7 +44,12 @@ export function CardSummary({ address, district, responsible, schedule, extra }:
         {row(t.address, [address, district].filter(Boolean).join(' · ') || t.noAddress, !address)}
         {row(ru.requests.responsible, responsible || t.noResponsible, !responsible)}
         {schedule && row(t.schedule, schedule)}
-        {extra && row(t.extra, extra)}
+        {(note?.trim() || extra?.trim()) && row(ru.contact.fields.note, (
+          <div className={styles.summaryComment}>
+            {note?.trim() && <p>{note}</p>}
+            {extra?.trim() && <p>{extra}</p>}
+          </div>
+        ))}
       </dl>
     </div>
   );

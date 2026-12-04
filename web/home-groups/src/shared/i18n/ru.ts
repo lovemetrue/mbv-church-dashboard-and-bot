@@ -439,7 +439,6 @@ export const ru = {
       noAddress: 'адрес не указан',
       noResponsible: 'не назначен',
       schedule: 'Время',
-      extra: 'Дополнительно',
     },
     note: 'Заметка',
     paramsTitle: 'Параметры подбора',

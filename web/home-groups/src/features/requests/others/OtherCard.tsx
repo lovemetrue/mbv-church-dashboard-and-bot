@@ -65,8 +65,7 @@ export function OtherCard({ item, onClose, onClosed }: { item: OtherItem; onClos
     { label: ru.requests.source, value: item.source },
     { label: ru.requests.status, value: item.status },
     ...(item.waitingDays != null && item.state === 'open' ? [{ label: ru.requests.waiting, value: `${item.waitingDays} дн.` }] : []),
-    // Ответственный, адрес, время и «Дополнительно» — в сводке шапки.
-    ...tableRows(item.table, { finalGroup: true, skipExtra: true }),
+    ...tableRows(item.table, { finalGroup: true }),
   ];
   return (
     <Drawer
@@ -84,7 +83,13 @@ export function OtherCard({ item, onClose, onClosed }: { item: OtherItem; onClos
           <span className={styles.typeInTitle}>{item.typeLabel}</span>
           {item.ageLabel && <AgeTag>{item.ageLabel}</AgeTag>}
           {item.ownGroup && <OwnGroupLink group={item.ownGroup} />}
-          <CardSummary address={item.address} responsible={item.responsible} schedule={item.schedule} extra={item.table.extra} />
+          <CardSummary
+            address={item.address}
+            responsible={item.responsible}
+            schedule={item.schedule}
+            note={item.table.note}
+            extra={item.table.extra}
+          />
         </>
       }
       tools={<HeaderTools subject={subjectOfOther(item)} />}

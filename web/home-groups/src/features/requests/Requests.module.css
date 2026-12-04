@@ -1097,7 +1097,7 @@
   color: var(--warn);
 }
 
-/* Сводка в шапке карточки: подпись и значение в строку, длинный адрес и «Дополнительно» переносятся. */
+/* Сводка в шапке карточки: подпись и значение в строку, длинные значения переносятся. */
 .summary {
   margin: 6px 0 0;
   display: grid;
@@ -1122,6 +1122,14 @@
 }
 .summaryMuted {
   color: var(--muted);
+}
+.summaryComment {
+  display: grid;
+  gap: 4px;
+}
+.summaryComment p {
+  margin: 0;
+  white-space: pre-wrap;
 }
 
 .mapBlock {

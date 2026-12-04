@@ -1,6 +1,6 @@
 import type { ActionError, ApproveBody, NeedCallBody, RejectBody, RejectReason } from './contracts.js';
 import { CALL_RESULTS, CANCEL_REASONS, type CallResult, type CancelReason } from '../db/repos/placement.repo.js';
-import type { ActionOutcome, PlacementRepo } from '../db/repos/placement.repo.js';
+import type { ActionOutcome, PlacementRepo, RequestCommentEdit } from '../db/repos/placement.repo.js';
 
 /**
  * Действия координатора над заявкой. Здесь только разбор тела запроса: то, что пришло из сети,
@@ -134,7 +134,18 @@ export function createActions(
         if (v !== null && typeof v !== 'string') return bad('Значение должно быть текстом или null.');
         out[key] = v;
       }
-      return placement.editRequest(requestId, out, actor);
+      let comment: RequestCommentEdit | undefined;
+      if (isRecord(body['fields']) && body['comment'] !== undefined) {
+        const value = body['comment'];
+        if (!isRecord(value) || typeof value['text'] !== 'string' || !isRecord(value['original'])) {
+          return bad('Нужен текст комментария и исходные значения.');
+        }
+        const { note, extra } = value['original'];
+        if ((note !== null && typeof note !== 'string') || (extra !== null && typeof extra !== 'string')
+          || 'note' in out || 'extra' in out) return bad('Не удалось прочитать исходные значения комментария.');
+        comment = { text: value['text'], original: { note, extra } };
+      }
+      return comment ? placement.editRequest(requestId, out, actor, comment) : placement.editRequest(requestId, out, actor);
     },
 
     async assign(requestId, body, actor) {

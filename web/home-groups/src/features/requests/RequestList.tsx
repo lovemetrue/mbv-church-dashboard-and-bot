@@ -7,6 +7,7 @@ import { DataChanges, useChangesDisclosure } from './DataChanges';
 import { SavedTag } from './SavedTag';
 import { AssistantTag } from './assistant/AssistantTag';
 import { isUnscored, noticeNeedsAttention, proposalOf } from './model';
+import { isRequestRowSurface, isRequestRowTap } from './rowActivation';
 import styles from './Requests.module.css';
 
 function proposalText(r: RequestItem) {
@@ -34,7 +35,7 @@ function RowTag({ proposal }: { proposal: NonNullable<RequestItem['proposal']> }
         changes={{ open: disclosure.open, onToggle: disclosure.toggle, panelId: disclosure.panelId }}
       />
       {proposal.dataChanged && disclosure.open && (
-        <div id={disclosure.panelId} className={styles.changesPanel} onClick={(e) => e.stopPropagation()}>
+        <div id={disclosure.panelId} className={styles.changesPanel} data-row-control>
           <DataChanges changes={proposal.changes} />
         </div>
       )}
@@ -78,7 +79,12 @@ export function RequestList({ items, selectedId, onSelect, selection }: RequestL
             <li
               key={r.id}
               className={`${styles.row} ${selectedId === r.id ? styles.selected : ''} ${picked ? styles.picked : ''}`}
-              onClick={() => onSelect(r.id)}
+              onClick={(e) => {
+                if (isRequestRowTap(e) && isRequestRowSurface(e)) onSelect(r.id);
+              }}
+              onDoubleClick={(e) => {
+                if (isRequestRowSurface(e)) onSelect(r.id);
+              }}
             >
               {/* Флажок не открывает карточку: клик не всплывает до строки. Зона нажатия — вся ячейка (44 px). */}
               {selection ? (

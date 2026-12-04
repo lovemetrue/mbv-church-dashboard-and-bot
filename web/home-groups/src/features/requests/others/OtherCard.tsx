@@ -6,6 +6,7 @@ import { DeleteRequestSection } from '../../manage';
 import { GroupFromRequestSection, OwnGroupLink } from '../../create';
 import { tableRows } from '../tableRows';
 import { CardSummary } from '../CardSummary';
+import { CommentPreview } from '../CommentPreview';
 import { subjectOfOther } from '../work/subject';
 import { HeaderTools } from '../work/HeaderTools';
 import { WorkPlace } from '../work/WorkPlace';
@@ -83,12 +84,11 @@ export function OtherCard({ item, onClose, onClosed }: { item: OtherItem; onClos
           <span className={styles.typeInTitle}>{item.typeLabel}</span>
           {item.ageLabel && <AgeTag>{item.ageLabel}</AgeTag>}
           {item.ownGroup && <OwnGroupLink group={item.ownGroup} />}
+          <CommentPreview key={item.id} table={item.table} />
           <CardSummary
             address={item.address}
             responsible={item.responsible}
             schedule={item.schedule}
-            note={item.table.note}
-            extra={item.table.extra}
           />
         </>
       }

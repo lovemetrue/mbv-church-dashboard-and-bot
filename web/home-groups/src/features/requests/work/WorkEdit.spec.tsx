@@ -52,7 +52,7 @@ describe('Карточка заявки: карандаш «Править да�
     const fromRequest = labels(dialog);
     expect(fromRequest.map((l) => l?.replace(/\s*\*$/, ''))).toEqual([
       'ФИО', 'Телефон', 'Возраст', 'Район, метро, ориентир', 'Улица и дом', 'Удобные день и время', 'Хобби', 'Профессия', 'Комментарий',
-      'Источник', 'Служение', 'Рекомендованная группа', 'Контроль посещения', 'Дополнительно',
+      'Источник', 'Служение', 'Рекомендованная группа', 'Контроль посещения',
     ]);
     // Дата — не текстовое поле, поэтому в списке выше её нет.
     expect(within(dialog).getByLabelText('Дата рекомендации')).toHaveAttribute('type', 'date');
@@ -72,15 +72,22 @@ describe('Карточка заявки: карандаш «Править да�
     expect(row('Рекомендованная группа')).toHaveTextContent('Ольга К. · 01.09.2026');
     expect(row('Ходит в группу')).toHaveTextContent('Ольга К.');
     expect(row('Контроль посещения')).toHaveTextContent('ходит');
-    expect(Array.from(row('Комментарий')!.querySelectorAll('p'), p => p.textContent)).toEqual([
-      'звонить вечером\nпосле работы', 'из таблицы',
-    ]);
+    const summary = within(within(card).getByRole('banner')).getByText('Комментарий').closest('summary')!;
+    const details = summary.closest('details')!;
+    expect(details).not.toHaveAttribute('open');
+    expect(summary).toHaveTextContent('звонить вечером после работы');
+    const user = userEvent.setup();
+    await user.click(summary);
+    expect(details).toHaveAttribute('open');
+    expect(details.querySelector('p')?.textContent).toBe('звонить вечером\nпосле работы\n\nиз таблицы');
+    await user.click(summary);
+    expect(details).not.toHaveAttribute('open');
     for (const label of ['Заметка', 'Дополнительно']) {
       expect(within(card).queryByText(label, { selector: 'dt' })).not.toBeInTheDocument();
     }
   });
 
-  test('поля из таблицы церкви предзаполнены и уходят только изменённые; заметка — без «Дополнительно»', async () => {
+  test('оба старых текста в одном поле, правка других полей их не отправляет', async () => {
     const table = {
       note: 'звонить вечером', source: 'Сайт церкви', ministry: 'Колизей 13:00', extra: 'из таблицы', recommended: null,
       recommendedAt: null, finalGroup: null, attendance: null,
@@ -88,9 +95,8 @@ describe('Карточка заявки: карандаш «Править да�
     const { fetchMock, user, dialog } = await openEdit(5, {
       requests: () => json(viewWith(5, { phone: PHONE, note: 'звонить вечером | из таблицы', table })),
     });
-    // В форме остаются исходные значения из двух полей.
-    expect(within(dialog).getByRole('textbox', { name: 'Комментарий' })).toHaveValue('звонить вечером');
-    expect(within(dialog).getByRole('textbox', { name: 'Дополнительно' })).toHaveValue('из таблицы');
+    expect(within(dialog).getByRole('textbox', { name: 'Комментарий' })).toHaveValue('звонить вечером\n\nиз таблицы');
+    expect(within(dialog).queryByRole('textbox', { name: 'Дополнительно' })).not.toBeInTheDocument();
     expect(within(dialog).getByRole('textbox', { name: 'Служение' })).toHaveValue('Колизей 13:00');
     await user.type(within(dialog).getByRole('textbox', { name: 'Рекомендованная группа' }), 'Иван Петров');
     await user.type(within(dialog).getByLabelText('Дата рекомендации'), '2026-09-01');
@@ -100,20 +106,19 @@ describe('Карточка заявки: карандаш «Править да�
     expect(posts(fetchMock)[0]!.body).toEqual({ fields: { recommended: 'Иван Петров', recommendedAt: '2026-09-01', attendance: 'ходит' } });
   });
 
-  test.each([
-    ['Комментарий', 'note'],
-    ['Дополнительно', 'extra'],
-  ])('правка поля «%s» сохраняет только это поле', async (label, field) => {
+  test('правка общего комментария отправляет новый текст и исходные значения для проверки конфликта', async () => {
     const table = { ...fixtureItem(5).table, note: 'старый комментарий', extra: 'старое дополнение' };
     const { fetchMock, user, dialog } = await openEdit(5, {
       requests: () => json(viewWith(5, { phone: PHONE, table })),
     });
-    const input = within(dialog).getByRole('textbox', { name: label });
-    await user.clear(input);
-    await user.type(input, 'новый текст');
+    const input = within(dialog).getByRole('textbox', { name: 'Комментарий' });
+    await user.type(input, '{End}!');
     await user.click(within(dialog).getByRole('button', { name: 'Сохранить' }));
     await waitFor(() => expect(posts(fetchMock)).toHaveLength(1));
-    expect(posts(fetchMock)[0]!.body).toEqual({ fields: { [field]: 'новый текст' } });
+    expect(posts(fetchMock)[0]!.body).toEqual({
+      fields: {},
+      comment: { text: 'старый комментарий\n\nстарое дополнение!', original: { note: table.note, extra: table.extra } },
+    });
   });
 
   test('семейное положение: варианты подписаны по полу, исходный текст — подсказкой и в форму не уходит', async () => {

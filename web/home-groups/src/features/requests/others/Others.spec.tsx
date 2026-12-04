@@ -1051,7 +1051,8 @@ describe('«Другие обращения»: сводка в шапке кар
     expect(row('Адрес')).toHaveTextContent('Невский, 10');
     expect(row('Ответственный')).toHaveTextContent('Анна Л.');
     expect(row('Время')).toHaveTextContent('по средам');
-    expect(Array.from(row('Комментарий')!.querySelectorAll('p'), p => p.textContent)).toEqual(['звонить в среду', 'есть машина']);
+    const preview = within(within(card).getByRole('banner')).getByText('Комментарий').closest('details')!;
+    expect(preview.querySelector('p')?.textContent).toBe('звонить в среду\n\nесть машина');
     const contacts = within(card).getByRole('heading', { name: 'Контакты' }).closest('section')!;
     for (const label of ['Ответственный', 'Комментарий', 'Заметка', 'Дополнительно']) {
       expect(within(contacts).queryByText(label, { selector: 'dt' })).not.toBeInTheDocument();

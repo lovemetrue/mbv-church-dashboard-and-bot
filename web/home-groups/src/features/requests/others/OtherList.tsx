@@ -3,6 +3,7 @@ import { formatPhone } from '../../../entities/format';
 import { ru } from '../../../shared/i18n/ru';
 import { AgeTag, Pill, StrangeBadge, type PillTone } from '../../../shared/ui';
 import { OwnGroupLink } from '../../create';
+import { isRequestRowSurface, isRequestRowTap } from '../rowActivation';
 import styles from './Others.module.css';
 
 const o = ru.requests.others;
@@ -47,7 +48,12 @@ export function OtherList({
           <li
             key={it.id}
             className={`${styles.row} ${selectedId === it.id ? styles.selected : ''}`}
-            onClick={() => onSelect(it.id)}
+            onClick={(e) => {
+              if (isRequestRowTap(e) && isRequestRowSurface(e)) onSelect(it.id);
+            }}
+            onDoubleClick={(e) => {
+              if (isRequestRowSurface(e)) onSelect(it.id);
+            }}
           >
             <div className={styles.who}>
               <button

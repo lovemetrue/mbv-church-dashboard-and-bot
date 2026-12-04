@@ -1,6 +1,7 @@
 import type { FamilyKind, RequestTableFields } from '@contracts';
 import { familyOptionLabels } from '../../entities/family';
 import { formatPhone } from '../../entities/format';
+import { requestComment } from '../../entities/requestComment';
 import { ru } from '../../shared/i18n/ru';
 import type { EditField, EditSpec } from '../manage/editSpec';
 
@@ -79,7 +80,6 @@ const TABLE_FIELD_DEFS: EditField[] = [
   { name: 'recommended', label: rf.recommended, kind: 'text' },
   { name: 'recommendedAt', label: rf.recommendedAt, kind: 'date' },
   { name: 'attendance', label: rf.attendance, kind: 'text' },
-  { name: 'extra', label: rf.extra, kind: 'textarea', wide: true },
 ];
 
 export function contactEditSpec(v: ContactValues): EditSpec {
@@ -89,6 +89,10 @@ export function contactEditSpec(v: ContactValues): EditSpec {
   const all = t ? [...own, ...TABLE_FIELD_DEFS] : own;
   return {
     fields: v.contactsHidden ? all.filter((x) => !HIDDEN_CONTACT_FIELDS.has(x.name)) : all,
+    buildBody: t && (({ note, ...fields }) => note === undefined ? { fields } : {
+      fields,
+      comment: { text: note, original: { note: t.note, extra: t.extra } },
+    }),
     initial: {
       ...(t
         ? {
@@ -97,7 +101,6 @@ export function contactEditSpec(v: ContactValues): EditSpec {
             recommended: t.recommended ?? '',
             recommendedAt: t.recommendedAt ?? '',
             attendance: t.attendance ?? '',
-            extra: t.extra ?? '',
           }
         : {}),
       fio: v.fio,
@@ -109,8 +112,7 @@ export function contactEditSpec(v: ContactValues): EditSpec {
       hobby: v.hobby ?? '',
       profession: v.profession ?? '',
       familyKind: v.familyKind ?? '',
-      // У заявки показ склеивает заметку с «Дополнительно»; править надо порознь, иначе сохранение заметки задвоило бы «Дополнительно».
-      note: (t ? t.note : v.note) ?? '',
+      note: t ? requestComment(t) : v.note ?? '',
     },
     note: v.contactsHidden ? `${f.sharedHint} ${f.contactsHidden}` : f.sharedHint,
   };

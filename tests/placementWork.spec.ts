@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { PlacementRepo } from '../src/db/repos/placement.repo.js';
+import { createActions } from '../src/home-groups/actions.js';
 import { setupTestDb, truncateAll } from './helpers/testDb.js';
 
 let db: Pool;
@@ -21,7 +22,7 @@ async function request(over: { status?: string; origin?: string; callback?: bool
 const row = async (id: number) =>
   (await db.query(
     `SELECT coalesce(u.full_name, p.full_name) AS fio, coalesce(u.phone, p.phone) AS phone, coalesce(u.age, p.age) AS age,
-            coalesce(u.location, p.place) AS place, r.note, r.responsible, r.callback, r.origin
+            coalesce(u.location, p.place) AS place, r.note, r.extra, r.responsible, r.callback, r.origin
        FROM requests r LEFT JOIN users u ON u.id = r.user_id LEFT JOIN persons p ON p.id = r.person_id WHERE r.id = $1`, [id],
   )).rows[0];
 const audits = async () => (await db.query('SELECT * FROM audit_log ORDER BY id')).rows;
@@ -49,6 +50,29 @@ describe('правка заявки координатором', () => {
   test('слишком длинный текст отклоняется', async () => {
     const r = await request();
     expect(await repo.editRequest(r, { note: 'я'.repeat(1001) }, 'a')).toMatchObject({ ok: false, error: 'bad_request' });
+  });
+
+  test('единый комментарий сохраняет оба прежних текста одной операцией и выдерживает повтор запроса', async () => {
+    const id = await request({ origin: 'таблица' });
+    const original = { note: 'Вечером', extra: 'я'.repeat(1100) };
+    await db.query('UPDATE requests SET note = $2, extra = $3 WHERE id = $1', [id, original.note, original.extra]);
+    const text = `${original.note}\n\n${original.extra}!`;
+    const action = createActions(repo, { defaultCapacity: 10 });
+    const body = { fields: {}, comment: { text, original } };
+    expect(await action.edit(id, body, 'a')).toEqual({ ok: true });
+    expect(await action.edit(id, body, 'a')).toEqual({ ok: true });
+    expect(await row(id)).toMatchObject({ note: text, extra: null, origin: 'ui' });
+    expect(await audits()).toHaveLength(1);
+  });
+
+  test('параллельная правка «Дополнительно» сохраняется, а устаревшая форма получает конфликт', async () => {
+    const id = await request();
+    await db.query('UPDATE requests SET note = $2, extra = $3 WHERE id = $1', [id, 'Комментарий', 'Новые данные']);
+    const action = createActions(repo, { defaultCapacity: 10 });
+    const comment = { text: 'Свой черновик', original: { note: 'Комментарий', extra: 'Старые данные' } };
+    expect(await action.edit(id, { fields: { age: '42' }, comment }, 'a')).toMatchObject({ ok: false, error: 'conflict' });
+    expect(await row(id)).toMatchObject({ note: 'Комментарий', extra: 'Новые данные', age: '26-35' });
+    expect(await audits()).toHaveLength(0);
   });
 
   test('в журнал идут только названия изменённых полей, а не значения', async () => {

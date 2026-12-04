@@ -1123,13 +1123,60 @@
 .summaryMuted {
   color: var(--muted);
 }
-.summaryComment {
-  display: grid;
-  gap: 4px;
+.commentPreview {
+  margin-top: 7px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
 }
-.summaryComment p {
+.commentToggle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16px;
+  gap: 2px 8px;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 6px 9px;
+  list-style: none;
+  cursor: pointer;
+}
+.commentToggle::-webkit-details-marker {
+  display: none;
+}
+.commentToggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+.commentLabel {
+  color: var(--muted);
+  font-weight: 600;
+}
+.commentExcerpt {
+  grid-column: 1;
+  font-size: 13px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.commentChevron {
+  grid-area: 1 / 2 / span 2;
+  color: var(--muted);
+}
+.commentPreview[open] .commentChevron {
+  transform: rotate(180deg);
+}
+.commentPreview[open] .commentExcerpt {
+  display: none;
+}
+.commentFull {
   margin: 0;
+  padding: 0 9px 8px;
+  max-height: min(30vh, 14rem);
+  overflow: auto;
+  font-size: 13px;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .mapBlock {

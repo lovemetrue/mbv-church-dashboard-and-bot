@@ -46,6 +46,8 @@ export interface EditField {
 
 export interface EditSpec {
   fields: EditField[];
+  /** Для форм, которым вместе с изменёнными полями нужны исходные значения для проверки конфликта. */
+  buildBody?: (changes: Record<string, string>) => object;
   /** Значения при открытии формы. У флажка — '1' (отмечен) или ''. */
   initial: Record<string, string>;
   /** Пояснение под полями. */

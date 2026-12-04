@@ -23,6 +23,10 @@ export interface RequestEdit {
   fio?: string | null; phone?: string | null; age?: string | null; place?: string | null; note?: string | null; address?: string | null; schedule?: string | null; hobby?: string | null; profession?: string | null; family?: string | null; familyKind?: string | null;
   source?: string | null; ministry?: string | null; extra?: string | null; recommended?: string | null; recommendedAt?: string | null; attendance?: string | null;
 }
+export interface RequestCommentEdit {
+  text: string;
+  original: { note: string | null; extra: string | null };
+}
 const EDIT_LIMITS: Record<keyof RequestEdit, number> = {
   fio: 200, phone: 40, age: 60, place: 200, note: 1000, address: 200, schedule: 200, hobby: 200, profession: 200, family: 200, familyKind: 10,
   source: 200, ministry: 200, extra: 2000, recommended: 200, recommendedAt: 10, attendance: 200,
@@ -334,9 +338,9 @@ export class PlacementRepo {
    * закреплённое предложение само устареет, потому что отпечаток данных изменится (см. `inputSignature`).
    * В журнал идут названия изменённых полей, значения — нет: там телефон и имя человека.
    */
-  async editRequest(requestId: number, patch: RequestEdit, actor: string): Promise<ActionOutcome> {
+  async editRequest(requestId: number, patch: RequestEdit, actor: string, comment?: RequestCommentEdit): Promise<ActionOutcome> {
     const keys = (Object.keys(patch) as (keyof RequestEdit)[]).filter((k) => k in EDIT_LIMITS && patch[k] !== undefined);
-    if (keys.length === 0) return fail('bad_request', 'Нечего менять.');
+    if (keys.length === 0 && !comment) return fail('bad_request', 'Нечего менять.');
     const clean: Partial<Record<keyof RequestEdit, string | null>> = {};
     for (const k of keys) {
       const v = patch[k];
@@ -368,7 +372,23 @@ export class PlacementRepo {
       const { rows } = await c.query<Record<Exclude<keyof RequestEdit, HumanField>, string | null>>(
         `SELECT note, source, ministry, extra, recommended, recommended_at AS "recommendedAt", attendance FROM requests WHERE id = $1`, [requestId],
       );
-      const old: Partial<Record<keyof RequestEdit, string | null>> = { ...rows[0]!, ...(human ? await readHuman(c, human) : {}) };
+      // У человека может быть своя заметка. В этой форме меняется комментарий заявки.
+      const old: Partial<Record<keyof RequestEdit, string | null>> = { ...(human ? await readHuman(c, human) : {}), ...rows[0]! };
+      if (comment) {
+        const text = comment.text.trim() || null;
+        const note = old.note?.trim() || null;
+        const extra = old.extra?.trim() || null;
+        const alreadySaved = note === text && extra === null;
+        if (!alreadySaved && (note !== comment.original.note || extra !== comment.original.extra)) {
+          return fail('conflict', 'Комментарий уже изменился. Скопируйте свой текст и откройте форму заново.');
+        }
+        // Два прежних лимита и разделитель. Для более длинного импорта разрешаем сохранить текст без сокращения.
+        const limit = Math.max(EDIT_LIMITS.note + EDIT_LIMITS.extra + 2, [note, extra].filter(Boolean).join('\n\n').length);
+        if ((text?.length ?? 0) > limit) return fail('bad_request', `Слишком длинный комментарий (до ${limit} знаков).`);
+        keys.push('note', 'extra');
+        clean.note = text;
+        clean.extra = null;
+      }
       const changed = keys.filter((k) => (clean[k] ?? null) !== (old[k] ?? null));
       if (changed.length === 0) return { ok: true } as const;
       const own = changed.filter((k): k is Exclude<keyof RequestEdit, HumanField> => !isHumanField(k));

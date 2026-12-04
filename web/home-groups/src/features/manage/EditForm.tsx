@@ -55,6 +55,7 @@ export function EditForm({ spec: given, path, onClose, onSaved, onBusyChange, re
   }, [busy]);
 
   const changes = changedFields(spec, values);
+  const requestBody = spec.buildBody?.(changes) ?? { fields: changes };
   const blank = blankRequired(spec, values);
   const canSave = Object.keys(changes).length > 0 && blank.length === 0;
 
@@ -107,7 +108,7 @@ export function EditForm({ spec: given, path, onClose, onSaved, onBusyChange, re
 
   async function saveAndLeave(key: string) {
     setError(null);
-    const result = await run(path, { fields: changes });
+    const result = await run(path, requestBody);
     if (result === null) return;
     if (!result.ok) {
       // Отказ сервера показываем над кнопками, как при обычном «Сохранить»; набранное остаётся.
@@ -123,7 +124,7 @@ export function EditForm({ spec: given, path, onClose, onSaved, onBusyChange, re
     e.preventDefault();
     if (!canSave) return;
     setError(null);
-    const result = await run(path, { fields: changes });
+    const result = await run(path, requestBody);
     // null — повторное нажатие, пока первый запрос не закончился: ответит первый.
     if (result === null) return;
     if (result.ok) onSaved();

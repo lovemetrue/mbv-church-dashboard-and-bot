@@ -48,13 +48,14 @@ describe('«Заявки»: флажки выбора', () => {
     expect(box(fio(0))).not.toBeChecked();
   });
 
-  test('флажок не открывает карточку, а клик по строке по-прежнему открывает', async () => {
+  test('даже двойной клик по флажку не открывает карточку, а по строке — открывает', async () => {
     const user = userEvent.setup();
     await openList();
     await user.click(box(fio(0)));
     expect(box(fio(0))).toBeChecked();
+    await user.dblClick(box(fio(0)));
     expect(currentSearch().has('req')).toBe(false);
-    await user.click(rowsOf()[1]!);
+    await user.dblClick(rowsOf()[1]!);
     expect(currentSearch().get('req')).toBe(String(all[1]!.id));
   });
 

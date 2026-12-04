@@ -18,6 +18,7 @@ import { useRequestActions, type RequestActionsState } from './useRequestActions
 import { useRequestParams, type ParamField } from './useRequestParams';
 import { tableRows } from './tableRows';
 import { CardSummary, scheduleText } from './CardSummary';
+import { CommentPreview } from './CommentPreview';
 import { subjectOfRequest } from './work/subject';
 import { HeaderTools } from './work/HeaderTools';
 import { WorkPlace } from './work/WorkPlace';
@@ -548,13 +549,12 @@ export function RequestCard({
         <>
           <Pill tone={r.bucket === 'cancelled' ? 'plain' : r.bucket}>{BUCKET_LABEL[r.bucket]}</Pill>
           {r.ageLabel && <AgeTag>{r.ageLabel}</AgeTag>}
+          <CommentPreview key={r.id} table={r.table} />
           <CardSummary
             address={r.street ?? r.streetInfo.text}
             district={r.district}
             responsible={r.responsible}
             schedule={scheduleText(r.scheduleInfo.text, r.days, r.slot)}
-            note={r.table.note}
-            extra={r.table.extra}
           />
         </>
       }

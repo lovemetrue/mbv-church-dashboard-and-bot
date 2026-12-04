@@ -17,17 +17,38 @@ async function groupCard(rec = 1) {
 const rowOf = (card: HTMLElement, fio: string) => within(card).getByText(fio, { selector: 'button' }).closest('li') as HTMLElement;
 
 describe('карточка группы: состав', () => {
-  test('заголовок считает всех вместе с ведущим, а люди разложены на «Ведут группу», «Направлены через сервис» и «Состоят в группе»', async () => {
+  test('направленные и внесённые вручную в одном списке, заголовок считает их вместе с ведущим', async () => {
     stubFetchWithFixtures();
     const card = await groupCard();
     // Ведущий — тоже человек группы: строкой «ведущий» первым, по ссылке группы, а не копией в составе.
     expect(within(card).getByRole('heading', { name: 'Состав (4)' })).toBeInTheDocument();
     expect(within(within(card).getByRole('list', { name: 'Ведут группу' })).getByRole('listitem')).toHaveTextContent(/ведущий/);
-    const placed = within(card).getByRole('list', { name: 'Направлены через сервис' });
-    const manual = within(card).getByRole('list', { name: 'Состоят в группе' });
-    expect(within(placed).getAllByRole('listitem')).toHaveLength(1);
-    expect(within(manual).getAllByRole('listitem')).toHaveLength(2);
-    expect(within(card).getByText('Состав правится заявкой.')).toBeInTheDocument();
+    const members = within(card).getByRole('list', { name: 'Состоят в группе' });
+    expect(within(members).getAllByRole('listitem')).toHaveLength(3);
+    expect(members).toHaveTextContent('Артём Лебедев');
+    expect(members).toHaveTextContent('Дарья Ефимова');
+    expect(within(card).queryByRole('list', { name: 'Направлены через сервис' })).not.toBeInTheDocument();
+  });
+
+  test('в одной строке сохраняются ручная запись и ссылка на заявку', async () => {
+    const groups = buildGroups();
+    stubFetchWithFixtures({
+      groups: () => json({ ...groups, items: groups.items.map((g) => g.id === 1 ? {
+        ...g, members: g.members.map((m) => m.personKey === 'u1' ? { ...m, placement: { requestId: 42, date: '2026-10-09' } } : m),
+      } : g) }),
+    });
+    const user = userEvent.setup();
+    const card = await groupCard();
+    const row = rowOf(card, 'Дарья Ефимова');
+    expect(row).toHaveTextContent('в группе с 1 сентября 2026 · направлен 9 октября');
+    expect(row).toHaveTextContent('Ходит с лета');
+    expect(within(row).getByRole('button', { name: 'Править в составе: Дарья Ефимова' })).toBeInTheDocument();
+    await user.click(within(row).getByRole('button', { name: 'Убрать ручную запись: Дарья Ефимова' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Убрать ручную запись: Дарья Ефимова?' });
+    expect(confirm).toHaveTextContent('Человек останется в составе по утверждённой заявке.');
+    await user.click(within(confirm).getByRole('button', { name: 'Отмена' }));
+    await user.click(within(row).getByRole('button', { name: 'Открыть заявку: Дарья Ефимова' }));
+    expect(currentSearch().get('req')).toBe('42');
   });
 
   test('у направленного видны телефон и «направлен 6 октября», а кнопок правки и удаления нет', async () => {

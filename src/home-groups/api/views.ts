@@ -996,13 +996,17 @@ export function buildViewsWithPlan(
   }
 
   // Состав групп: направленные через сервис (заявка «Исполнена» с группой) и внесённые вручную (ссылки на справочник людей).
-  const membersByGroup = new Map<number, GroupMember[]>();
-  const addMember = (groupId: number, m: GroupMember) => membersByGroup.set(groupId, [...(membersByGroup.get(groupId) ?? []), m]);
-  // Человек из справочника один и тот же независимо от того, как он в состав попал: ключ u/r/p.
-  const manualKeys = new Map<number, Set<string>>();
+  // Внутри одной группы один ключ справочника даёт одну строку.
+  const membersByGroup = new Map<number, Map<string, GroupMember>>();
+  const groupMembers = (groupId: number): Map<string, GroupMember> => {
+    const existing = membersByGroup.get(groupId);
+    if (existing) return existing;
+    const members = new Map<string, GroupMember>();
+    membersByGroup.set(groupId, members);
+    return members;
+  };
   for (const m of input.members ?? []) {
-    manualKeys.set(m.group_id, (manualKeys.get(m.group_id) ?? new Set<string>()).add(m.personKey));
-    addMember(m.group_id, {
+    groupMembers(m.group_id).set(m.personKey, {
       kind: 'manual', id: m.id, personKey: m.personKey, fio: nonBlank(m.full_name) ?? 'Без имени',
       phone: nonBlank(formatPhone(nonBlank(m.phone))), date: validIsoDate(m.joined_on), note: nonBlank(m.note), alsoIn: [],
       strange: strangeOf(m.personKey),
@@ -1011,12 +1015,20 @@ export function buildViewsWithPlan(
   for (const r of joinRequests) {
     if (r.status !== DONE || r.group_id === null) continue;
     const key = requestKey(r);
-    // Внесён и вручную, и утверждён: показываем одну строку, ручная точнее (в ней дата вступления).
-    if (manualKeys.get(r.group_id)?.has(key)) continue;
     const approved = (auditByRequest.get(r.id) ?? []).filter((a) => a.action === 'request.approve').at(-1);
-    addMember(r.group_id, {
+    const date = approved?.at ? localIsoDate(approved.at, timeZone) : null;
+    const members = groupMembers(r.group_id);
+    const current = members.get(key);
+    const previous = current?.kind === 'placed' ? { requestId: current.id, date: current.date } : current?.placement;
+    if (previous && ((previous.date ?? '') > (date ?? '')
+      || (previous.date === date && previous.requestId >= r.id))) continue;
+    if (current?.kind === 'manual') {
+      current.placement = { requestId: r.id, date };
+      continue;
+    }
+    members.set(key, {
       kind: 'placed', id: r.id, personKey: key, fio: nonBlank(r.fio) ?? 'Без имени', phone: displayPhone(r.phones, r.phone),
-      date: approved?.at ? localIsoDate(approved.at, timeZone) : null, note: null, alsoIn: [],
+      date, note: null, alsoIn: [],
       strange: strangeOf(key),
     });
   }
@@ -1028,13 +1040,13 @@ export function buildViewsWithPlan(
   const groupsOfIdent = new Map<string, Set<number>>();
   const groupsOfPerson = new Map<string, Set<number>>();
   for (const [groupId, list] of membersByGroup) {
-    for (const m of list) {
+    for (const m of list.values()) {
       groupsOfIdent.set(identOf(m), (groupsOfIdent.get(identOf(m)) ?? new Set<number>()).add(groupId));
       groupsOfPerson.set(m.personKey, (groupsOfPerson.get(m.personKey) ?? new Set<number>()).add(groupId));
     }
   }
   for (const [groupId, list] of membersByGroup) {
-    for (const m of list) {
+    for (const m of list.values()) {
       m.alsoIn = [...(groupsOfIdent.get(identOf(m)) ?? [])].filter((id) => id !== groupId).sort((x, y) => x - y).map(groupCode);
     }
   }
@@ -1132,7 +1144,7 @@ export function buildViewsWithPlan(
       coLeaderKey: keyOf(g.co_leader_user_id, g.co_leader_person_id),
       leaderAnswer: leaderAnswerOf(g),
       plannedRequests: plannedByGroup.get(g.id) ?? [],
-      members: [...(membersByGroup.get(g.id) ?? [])].sort((a, b) => memberOrder(a) - memberOrder(b)),
+      members: [...(membersByGroup.get(g.id)?.values() ?? [])].sort((a, b) => memberOrder(a) - memberOrder(b)),
     };
   });
 

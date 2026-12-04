@@ -55,8 +55,13 @@ function MemberRow({
   onRemove: (m: GroupMember) => void;
 }) {
   const nav = useAppNav();
-  const when = m.kind === 'placed' ? formatDayMonth(m.date) : formatDayMonthYear(m.date);
-  const whenText = when ? (m.kind === 'placed' ? t.placedOn(when) : t.joinedOn(when)) : '';
+  const placement = m.kind === 'placed' ? { requestId: m.id, date: m.date } : m.placement;
+  const joinedOn = m.kind === 'manual' ? formatDayMonthYear(m.date) : '';
+  const placedOn = formatDayMonth(placement?.date);
+  const membership = [
+    joinedOn && t.joinedOn(joinedOn),
+    placement && (placedOn ? t.placedOn(placedOn) : t.placedViaService),
+  ].filter(Boolean).join(' · ');
   const where = whereText(person);
   return (
     <li className={styles.row} data-active={active || undefined}>
@@ -71,28 +76,28 @@ function MemberRow({
           </span>
         )}
       </div>
-      {(m.phone || whenText) && (
+      {(m.phone || membership) && (
         <p className={styles.meta}>
           {m.phone && <span className="num">{formatPhone(m.phone)}</span>}
-          {m.phone && whenText && ' · '}
-          {whenText}
+          {m.phone && membership && ' · '}
+          {membership}
         </p>
       )}
       {where && <p className={styles.meta}>{where}</p>}
       {m.note && <p className={styles.rowNote}>{m.note}</p>}
       <div className={styles.rowActions}>
-        {m.kind === 'placed' ? (
-          // Направленных утвердила заявка, поэтому и менять их надо там: здесь только переход.
-          <Button size="sm" aria-label={t.openRequestAria(m.fio)} onClick={() => nav.openRequest(m.id)}>
+        {placement && (
+          <Button size="sm" aria-label={t.openRequestAria(m.fio)} onClick={() => nav.openRequest(placement.requestId)}>
             {t.openRequest}
           </Button>
-        ) : (
-          canChange && <>
+        )}
+        {m.kind === 'manual' && canChange && (
+          <>
             <Button size="sm" aria-label={t.editAria(m.fio)} onClick={() => onEdit(m)}>
               {t.edit}
             </Button>
-            <Button size="sm" aria-label={t.removeAria(m.fio)} onClick={() => onRemove(m)}>
-              {t.remove}
+            <Button size="sm" aria-label={placement ? t.removeManualAria(m.fio) : t.removeAria(m.fio)} onClick={() => onRemove(m)}>
+              {placement ? t.removeManual : t.remove}
             </Button>
           </>
         )}
@@ -102,8 +107,7 @@ function MemberRow({
 }
 
 /**
- * «Состав» в карточке группы: кто в группе, откуда он взялся и что с этим можно сделать. Направленные
- * через сервис (`placed`) только читаются, внесённые вручную (`manual`) правятся и убираются здесь.
+ * «Состав» в карточке группы. В общем списке строка может содержать ручную запись и ссылку на утверждённую заявку.
  */
 export function MembersSection({ g }: { g: GroupItem }) {
   const nav = useAppNav();
@@ -123,29 +127,26 @@ export function MembersSection({ g }: { g: GroupItem }) {
   ] as (Leader | null)[]).filter((x): x is Leader => x !== null);
   const leaderKeys = new Set(leaders.map((l) => l.key).filter(Boolean));
   const members = g.members.filter((m) => !leaderKeys.has(m.personKey));
-  const placed = members.filter((m) => m.kind === 'placed');
-  const manual = members.filter((m) => m.kind === 'manual');
   // Пока справочник людей не пришёл, имя уже кнопка; нет человека в справочнике — просто текст (карточки открывать не из чего).
   const byKey = people.data ? new Map(people.data.items.map((p) => [p.key, p])) : null;
-  const rows = (list: GroupMember[]) =>
-    list.map((m) => (
-      <MemberRow
-        key={`${m.kind}-${m.id}`}
-        m={m}
-        person={byKey?.get(m.personKey)}
-        active={nav.peekKey === m.personKey}
-        canChange={canChange}
-        linkable={byKey === null || byKey.has(m.personKey)}
-        onEdit={(x) => {
-          setSaved(false);
-          setEditing(x);
-        }}
-        onRemove={(x) => {
-          setSaved(false);
-          setRemoving(x);
-        }}
-      />
-    ));
+  const rows = members.map((m) => (
+    <MemberRow
+      key={m.personKey}
+      m={m}
+      person={byKey?.get(m.personKey)}
+      active={nav.peekKey === m.personKey}
+      canChange={canChange}
+      linkable={byKey === null || byKey.has(m.personKey)}
+      onEdit={(x) => {
+        setSaved(false);
+        setEditing(x);
+      }}
+      onRemove={(x) => {
+        setSaved(false);
+        setRemoving(x);
+      }}
+    />
+  ));
 
   return (
     <DrawerSection title={t.sectionTitle(leaders.length + members.length)}>
@@ -182,20 +183,11 @@ export function MembersSection({ g }: { g: GroupItem }) {
         </>
       )}
       {leaders.length + members.length === 0 && <p className={styles.empty}>{t.empty}</p>}
-      {placed.length > 0 && (
+      {members.length > 0 && (
         <>
-          <h4 className={styles.sub}>{t.placedTitle}</h4>
-          <p className={styles.hint}>{t.placedHint}</p>
-          <ul className={styles.list} aria-label={t.placedTitle}>
-            {rows(placed)}
-          </ul>
-        </>
-      )}
-      {manual.length > 0 && (
-        <>
-          <h4 className={styles.sub}>{t.manualTitle}</h4>
-          <ul className={styles.list} aria-label={t.manualTitle}>
-            {rows(manual)}
+          <h4 className={styles.sub}>{t.membersTitle}</h4>
+          <ul className={styles.list} aria-label={t.membersTitle}>
+            {rows}
           </ul>
         </>
       )}

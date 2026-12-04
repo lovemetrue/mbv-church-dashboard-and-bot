@@ -62,8 +62,8 @@ export function MemberRemoveDialog({ m, onClose, onRemoved }: { m: GroupMember; 
   }
 
   return (
-    <Modal title={t.removeDialog.title(m.fio)} onClose={() => !busyRef.current && onClose()}>
-      <p className={manage.confirm}>{t.removeDialog.text}</p>
+    <Modal title={m.placement ? t.removeDialog.manualTitle(m.fio) : t.removeDialog.title(m.fio)} onClose={() => !busyRef.current && onClose()}>
+      <p className={manage.confirm}>{m.placement ? t.removeDialog.manualText : t.removeDialog.text}</p>
       {error && (
         <p className={manage.formError} role="alert">
           {error}

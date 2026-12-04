@@ -26,7 +26,7 @@ export interface ContactValues {
   /** Пол человека — для подписей «Холост» / «Не замужем»; неизвестен — обе формы. */
   gender?: { value: 'м' | 'ж' | null };
   note: string | null;
-  /** Только у заявки: поля из таблицы церкви. У человека в «Людях» их нет, и форма их не рисует. */
+  /** Только у заявки: исходные значения для общего комментария. */
   table?: RequestTableFields;
   /** Контакты скрыты сервером (запись не своя): полей с ними в форме нет, иначе маска затёрла бы настоящий номер. */
   contactsHidden?: boolean;
@@ -68,41 +68,17 @@ export const CONTACT_FIELD_DEFS: EditField[] = [
 
 export type ContactName = 'fio' | 'phone' | 'age' | 'place' | 'address' | 'schedule' | 'hobby' | 'profession' | 'family' | 'note';
 
-const rf = ru.create.requestFields;
-
-/**
- * Поля заявки из таблицы церкви — как в строке заявки старого дашборда. Это свойство самой заявки, а не человека:
- * сервер не переносит их в регистрацию и другие его заявки.
- */
-const TABLE_FIELD_DEFS: EditField[] = [
-  { name: 'source', label: rf.source, kind: 'text' },
-  { name: 'ministry', label: rf.ministry, kind: 'text' },
-  { name: 'recommended', label: rf.recommended, kind: 'text' },
-  { name: 'recommendedAt', label: rf.recommendedAt, kind: 'date' },
-  { name: 'attendance', label: rf.attendance, kind: 'text' },
-];
-
 export function contactEditSpec(v: ContactValues): EditSpec {
   const t = v.table;
   // В правке текст семейного положения заменён выбором варианта (в форме добавления человека он остаётся текстом).
-  const own = CONTACT_FIELD_DEFS.map((d) => (d.name === 'family' ? familyKindField(v) : d));
-  const all = t ? [...own, ...TABLE_FIELD_DEFS] : own;
+  const fields = CONTACT_FIELD_DEFS.map((d) => (d.name === 'family' ? familyKindField(v) : d));
   return {
-    fields: v.contactsHidden ? all.filter((x) => !HIDDEN_CONTACT_FIELDS.has(x.name)) : all,
+    fields: v.contactsHidden ? fields.filter((x) => !HIDDEN_CONTACT_FIELDS.has(x.name)) : fields,
     buildBody: t && (({ note, ...fields }) => note === undefined ? { fields } : {
       fields,
       comment: { text: note, original: { note: t.note, extra: t.extra } },
     }),
     initial: {
-      ...(t
-        ? {
-            source: t.source ?? '',
-            ministry: t.ministry ?? '',
-            recommended: t.recommended ?? '',
-            recommendedAt: t.recommendedAt ?? '',
-            attendance: t.attendance ?? '',
-          }
-        : {}),
       fio: v.fio,
       phone: v.phone ? formatPhone(v.phone) : '',
       age: v.ageLabel ?? '',

@@ -429,7 +429,6 @@ export const ru = {
     contacts: 'Контакты',
     phone: 'Телефон',
     place: 'Место',
-    source: 'Источник',
     status: 'Статус',
     waiting: 'Ждёт',
     responsible: 'Ответственный',

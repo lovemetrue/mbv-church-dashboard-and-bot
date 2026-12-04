@@ -16,7 +16,6 @@ import { ActionDialogs, ActionNoticeLine, isActionable, RequestActions } from '.
 import styles from './Requests.module.css';
 import { useRequestActions, type RequestActionsState } from './useRequestActions';
 import { useRequestParams, type ParamField } from './useRequestParams';
-import { tableRows } from './tableRows';
 import { CardSummary, scheduleText } from './CardSummary';
 import { CommentPreview } from './CommentPreview';
 import { subjectOfRequest } from './work/subject';
@@ -530,10 +529,10 @@ export function RequestCard({
     ...(r.hobby ? [{ label: ru.contact.fields.hobby, value: r.hobby }] : []),
     ...(r.profession ? [{ label: ru.contact.fields.profession, value: r.profession }] : []),
     ...(r.family || r.familyKind ? [{ label: ru.contact.fields.family, value: familyValue(r.familyKind, r.family, r.gender.value) }] : []),
-    { label: ru.requests.source, value: r.source },
     { label: ru.requests.status, value: r.status },
     ...(r.waitingDays != null ? [{ label: ru.requests.waiting, value: `${r.waitingDays} дн.` }] : []),
-    ...tableRows(r.table, { finalGroup: r.bucket !== 'done' }),
+    ...(r.bucket !== 'done' && r.table.finalGroup
+      ? [{ label: ru.create.requestFields.finalGroup, value: r.table.finalGroup }] : []),
   ];
   return (
     <Drawer

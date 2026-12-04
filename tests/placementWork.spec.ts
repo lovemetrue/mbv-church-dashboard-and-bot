@@ -55,13 +55,23 @@ describe('правка заявки координатором', () => {
   test('единый комментарий сохраняет оба прежних текста одной операцией и выдерживает повтор запроса', async () => {
     const id = await request({ origin: 'таблица' });
     const original = { note: 'Вечером', extra: 'я'.repeat(1100) };
-    await db.query('UPDATE requests SET note = $2, extra = $3 WHERE id = $1', [id, original.note, original.extra]);
+    await db.query(
+      `UPDATE requests SET note = $2, extra = $3, source = 'Сайт', ministry = 'Служение',
+              recommended = 'Группа', recommended_at = '2026-09-01', attendance = 'ходит' WHERE id = $1`,
+      [id, original.note, original.extra],
+    );
     const text = `${original.note}\n\n${original.extra}!`;
     const action = createActions(repo, { defaultCapacity: 10 });
     const body = { fields: {}, comment: { text, original } };
     expect(await action.edit(id, body, 'a')).toEqual({ ok: true });
     expect(await action.edit(id, body, 'a')).toEqual({ ok: true });
     expect(await row(id)).toMatchObject({ note: text, extra: null, origin: 'ui' });
+    const { rows } = await db.query(
+      'SELECT source, ministry, recommended, recommended_at::text AS recommended_at, attendance FROM requests WHERE id = $1', [id],
+    );
+    expect(rows).toEqual([{
+      source: 'Сайт', ministry: 'Служение', recommended: 'Группа', recommended_at: '2026-09-01', attendance: 'ходит',
+    }]);
     expect(await audits()).toHaveLength(1);
   });
 

@@ -7,6 +7,14 @@ import { fixtureItem, getsOf, json, ok, openCard, posts, viewWith } from '../req
 afterEach(() => vi.unstubAllGlobals());
 
 const PHONE = '+7 921 555-00-11';
+const hiddenTableFields = {
+  source: 'Сайт церкви',
+  ministry: 'Колизей 13:00',
+  recommended: 'Ольга К.',
+  recommendedAt: '2026-09-01',
+  attendance: 'ходит',
+};
+const hiddenLabels = ['Источник', 'Служение', 'Рекомендованная группа', 'Дата рекомендации', 'Контроль посещения', 'Обучение'];
 
 async function openEdit(id = 5, overrides: Record<string, () => Response | Promise<Response>> = {}) {
   const fetchMock = stubFetchWithFixtures({
@@ -46,32 +54,25 @@ describe('Карточка заявки: карандаш «Править да�
     expect(within(dialog).getByText(/сохранятся и в регистрации, и во всех заявках/)).toBeInTheDocument();
   });
 
-  test('сначала поля человека в том же порядке, что в карточке человека (там проверка по тому же списку), потом поля из таблицы церкви', async () => {
+  test('поля человека идут в том же порядке, что в карточке человека', async () => {
     const labels = (root: HTMLElement) => within(root).getAllByRole('textbox').map((e) => e.getAttribute('aria-label') ?? (e.id ? document.querySelector(`label[for="${e.id}"]`)?.textContent : null));
     const { dialog } = await openEdit(5);
     const fromRequest = labels(dialog);
     expect(fromRequest.map((l) => l?.replace(/\s*\*$/, ''))).toEqual([
       'ФИО', 'Телефон', 'Возраст', 'Район, метро, ориентир', 'Улица и дом', 'Удобные день и время', 'Хобби', 'Профессия', 'Комментарий',
-      'Источник', 'Служение', 'Рекомендованная группа', 'Контроль посещения',
     ]);
-    // Дата — не текстовое поле, поэтому в списке выше её нет.
-    expect(within(dialog).getByLabelText('Дата рекомендации')).toHaveAttribute('type', 'date');
     // Куда человек ходит, задаёт утверждение в группу: текстового двойника в форме нет.
     expect(within(dialog).queryByRole('textbox', { name: 'Ходит в группу' })).not.toBeInTheDocument();
   });
 
-  test('карточка показывает комментарий и «Дополнительно» в одном блоке с исходными переносами', async () => {
+  test('карточка скрывает поля таблицы церкви, показывает текущую группу и раскрывает оба текста', async () => {
     const table = {
-      note: 'звонить вечером\nпосле работы', source: null, ministry: 'Колизей 13:00', extra: 'из таблицы', recommended: 'Ольга К.',
-      recommendedAt: '2026-09-01', finalGroup: 'Ольга К.', attendance: 'ходит',
+      ...hiddenTableFields, note: 'звонить вечером\nпосле работы', extra: 'из таблицы', finalGroup: 'Иван П.',
     };
     stubFetchWithFixtures({ requests: () => json(viewWith(5, { note: 'звонить вечером | из таблицы', table })) });
     const card = await openCard(5);
     const row = (label: string) => within(card).getByText(label, { selector: 'dt' }).nextElementSibling;
-    expect(row('Служение')).toHaveTextContent('Колизей 13:00');
-    expect(row('Рекомендованная группа')).toHaveTextContent('Ольга К. · 01.09.2026');
-    expect(row('Ходит в группу')).toHaveTextContent('Ольга К.');
-    expect(row('Контроль посещения')).toHaveTextContent('ходит');
+    expect(row('Ходит в группу')).toHaveTextContent('Иван П.');
     const summary = within(within(card).getByRole('banner')).getByText('Комментарий').closest('summary')!;
     const details = summary.closest('details')!;
     expect(details).not.toHaveAttribute('open');
@@ -82,32 +83,31 @@ describe('Карточка заявки: карандаш «Править да�
     expect(details.querySelector('p')?.textContent).toBe('звонить вечером\nпосле работы\n\nиз таблицы');
     await user.click(summary);
     expect(details).not.toHaveAttribute('open');
-    for (const label of ['Заметка', 'Дополнительно']) {
+    for (const label of [...hiddenLabels, 'Заметка', 'Дополнительно']) {
       expect(within(card).queryByText(label, { selector: 'dt' })).not.toBeInTheDocument();
     }
   });
 
-  test('оба старых текста в одном поле, правка других полей их не отправляет', async () => {
+  test('правка контактов не отправляет комментарий и скрытые поля', async () => {
     const table = {
-      note: 'звонить вечером', source: 'Сайт церкви', ministry: 'Колизей 13:00', extra: 'из таблицы', recommended: null,
-      recommendedAt: null, finalGroup: null, attendance: null,
+      ...hiddenTableFields, note: 'звонить вечером', extra: 'из таблицы', finalGroup: null,
     };
     const { fetchMock, user, dialog } = await openEdit(5, {
       requests: () => json(viewWith(5, { phone: PHONE, note: 'звонить вечером | из таблицы', table })),
     });
     expect(within(dialog).getByRole('textbox', { name: 'Комментарий' })).toHaveValue('звонить вечером\n\nиз таблицы');
     expect(within(dialog).queryByRole('textbox', { name: 'Дополнительно' })).not.toBeInTheDocument();
-    expect(within(dialog).getByRole('textbox', { name: 'Служение' })).toHaveValue('Колизей 13:00');
-    await user.type(within(dialog).getByRole('textbox', { name: 'Рекомендованная группа' }), 'Иван Петров');
-    await user.type(within(dialog).getByLabelText('Дата рекомендации'), '2026-09-01');
-    await user.type(within(dialog).getByRole('textbox', { name: 'Контроль посещения' }), 'ходит');
+    for (const label of hiddenLabels) {
+      expect(within(dialog).queryByLabelText(label, { exact: true })).not.toBeInTheDocument();
+    }
+    await user.type(within(dialog).getByRole('textbox', { name: 'Хобби' }), 'вязание');
     await user.click(within(dialog).getByRole('button', { name: 'Сохранить' }));
     await waitFor(() => expect(posts(fetchMock)).toHaveLength(1));
-    expect(posts(fetchMock)[0]!.body).toEqual({ fields: { recommended: 'Иван Петров', recommendedAt: '2026-09-01', attendance: 'ходит' } });
+    expect(posts(fetchMock)[0]!.body).toEqual({ fields: { hobby: 'вязание' } });
   });
 
   test('правка общего комментария отправляет новый текст и исходные значения для проверки конфликта', async () => {
-    const table = { ...fixtureItem(5).table, note: 'старый комментарий', extra: 'старое дополнение' };
+    const table = { ...fixtureItem(5).table, ...hiddenTableFields, note: 'старый комментарий', extra: 'старое дополнение' };
     const { fetchMock, user, dialog } = await openEdit(5, {
       requests: () => json(viewWith(5, { phone: PHONE, table })),
     });

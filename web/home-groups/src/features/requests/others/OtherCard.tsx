@@ -4,7 +4,6 @@ import { ru } from '../../../shared/i18n/ru';
 import { AgeTag, Drawer, DrawerSection, KeyValue, Pill, StrangeBadge, StrangeBanner, type KvRow } from '../../../shared/ui';
 import { DeleteRequestSection } from '../../manage';
 import { GroupFromRequestSection, OwnGroupLink } from '../../create';
-import { tableRows } from '../tableRows';
 import { CardSummary } from '../CardSummary';
 import { CommentPreview } from '../CommentPreview';
 import { subjectOfOther } from '../work/subject';
@@ -63,10 +62,9 @@ export function OtherCard({ item, onClose, onClosed }: { item: OtherItem; onClos
     ...(item.hobby ? [{ label: ru.contact.fields.hobby, value: item.hobby }] : []),
     ...(item.profession ? [{ label: ru.contact.fields.profession, value: item.profession }] : []),
     ...(item.family || item.familyKind ? [{ label: ru.contact.fields.family, value: familyValue(item.familyKind, item.family, null) }] : []),
-    { label: ru.requests.source, value: item.source },
     { label: ru.requests.status, value: item.status },
     ...(item.waitingDays != null && item.state === 'open' ? [{ label: ru.requests.waiting, value: `${item.waitingDays} дн.` }] : []),
-    ...tableRows(item.table, { finalGroup: true }),
+    ...(item.table.finalGroup ? [{ label: ru.create.requestFields.finalGroup, value: item.table.finalGroup }] : []),
   ];
   return (
     <Drawer

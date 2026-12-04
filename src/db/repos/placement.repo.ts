@@ -372,7 +372,8 @@ export class PlacementRepo {
       const { rows } = await c.query<Record<Exclude<keyof RequestEdit, HumanField>, string | null>>(
         `SELECT note, source, ministry, extra, recommended, recommended_at AS "recommendedAt", attendance FROM requests WHERE id = $1`, [requestId],
       );
-      const old: Partial<Record<keyof RequestEdit, string | null>> = { ...rows[0]!, ...(human ? await readHuman(c, human) : {}) };
+      // У человека может быть своя заметка. В этой форме меняется комментарий заявки.
+      const old: Partial<Record<keyof RequestEdit, string | null>> = { ...(human ? await readHuman(c, human) : {}), ...rows[0]! };
       if (comment) {
         const text = comment.text.trim() || null;
         const note = old.note?.trim() || null;

@@ -3,6 +3,7 @@ import { RESP_ALL, RESP_MINE, RESP_NOBODY } from '../nav/params';
 import type { ViewScope } from './model';
 
 const BUCKET_TEXT: Record<string, string> = {
+  open: ru.requests.openBucket,
   queue: ru.requests.queueChip,
   strange: ru.strange.chip,
   ready: 'Готово к утверждению',

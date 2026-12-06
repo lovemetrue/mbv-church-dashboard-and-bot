@@ -12,6 +12,7 @@ import {
   parseTab,
   parseView,
   patchParams,
+  RESP_ALL,
   RESP_NOBODY,
   tabParams,
   type EntityId,
@@ -108,13 +109,15 @@ export function useAppNav() {
     openOther: (id: number, view: OtherView) =>
       setParams(() => new URLSearchParams({ tab: 'requests', view, ostate: 'all', req: String(id) })),
     closeRequest: () => update({ req: null }),
-    /**
-     * «Заявки» с отбором «В работе у» (из «Команды»): who === null — заявки, которые никто не взял.
-     * Поиск шапки не переносим: он спрятал бы часть заявок, и число в строке «Нагрузки» разошлось бы со списком.
-     */
-    goResponsible: (who: string | null) => setParams(() => new URLSearchParams({ tab: 'requests', resp: who ?? RESP_NOBODY })),
-    /** «Обращений открыто» в «Команде»: «Заявки» во вкладке обращений. Поиск шапки не переносим, как и у goResponsible. */
-    goOthers: (view: OtherView = 'questions') => setParams(() => new URLSearchParams({ tab: 'requests', view })),
+    /** Из сводки «Команды» — список без поиска и ролевого отбора по умолчанию. */
+    goTeamRequests: ({ bucket = 'open', who = RESP_ALL, filters = [] }: {
+      bucket?: 'open' | 'callback'; who?: string | null; filters?: readonly Filter[];
+    } = {}) => setParams(() => {
+      const next = new URLSearchParams({ tab: 'requests', bucket, resp: who ?? RESP_NOBODY });
+      for (const filter of filters) next.append('f', serializeFilter(filter));
+      return next;
+    }),
+    goOpenOthers: () => setParams(() => new URLSearchParams({ tab: 'requests', view: 'open-others', resp: RESP_ALL })),
     /** «Справочник → Люди» с готовыми отборами и без поиска с предыдущего экрана. */
     goPeople: (filters: readonly Filter[]) =>
       setParams(() => {

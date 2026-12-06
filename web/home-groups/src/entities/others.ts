@@ -13,11 +13,12 @@ import type { OtherItem } from '@contracts';
  */
 export const OTHER_VIEWS = ['leads', 'homes', 'questions', 'members', 'leaders', 'cancelled'] as const;
 export type OtherView = (typeof OTHER_VIEWS)[number];
-export type RequestsView = 'wait' | OtherView;
+export type RequestsView = 'wait' | 'open-others' | OtherView;
 
 export function parseView(v: string | null): RequestsView {
   // «others» — прежний общий режим «Другие обращения»: старые ссылки ведут в вопросы.
   if (v === 'others') return 'questions';
+  if (v === 'open-others') return v;
   return (OTHER_VIEWS as readonly string[]).includes(v ?? '') ? (v as OtherView) : 'wait';
 }
 

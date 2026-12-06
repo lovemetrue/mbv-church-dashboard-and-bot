@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { RequestsView } from '@contracts';
-import { BUCKET_LABEL, type BucketFilter } from '../../entities/buckets';
+import { BUCKET_LABEL, openCount, type BucketFilter } from '../../entities/buckets';
 import { useCanChange } from '../../shared/access';
 import { useRequests } from '../../shared/api/queries';
 import { ru } from '../../shared/i18n/ru';
@@ -97,11 +97,13 @@ function WaitingContent({
   const [moreTools, setMoreTools] = useState(false);
   const toolsId = useId();
   const secondaryStatuses = [
+    { key: 'open', label: ru.requests.openBucket },
     { key: 'human', label: BUCKET_LABEL.human },
     { key: 'done', label: BUCKET_LABEL.done },
     { key: 'strange', label: ru.strange.chip },
   ] as const;
   const secondaryStatus = secondaryStatuses.find(({ key }) => key === nav.bucket);
+  const secondaryCount = (key: (typeof secondaryStatuses)[number]['key']) => key === 'open' ? openCount(counts) : counts[key];
 
   return (
     <div className={nav.requestId == null ? undefined : styles.work}>
@@ -131,10 +133,10 @@ function WaitingContent({
               {BUCKET_LABEL[b]}
             </Chip>
           ))}
-          <Popover label={secondaryStatus?.label ?? 'Другие статусы'} badge={secondaryStatus ? String(counts[secondaryStatus.key]) : undefined} title="Другие статусы">
+          <Popover label={secondaryStatus?.label ?? 'Другие статусы'} badge={secondaryStatus ? String(secondaryCount(secondaryStatus.key)) : undefined} title="Другие статусы">
             {(close) => <div className={styles.statusOptions}>
               {secondaryStatuses.map(({ key, label }) => (
-                <Chip key={key} pressed={nav.bucket === key} count={counts[key]} onClick={() => { nav.setBucket(key); close(); }}>
+                <Chip key={key} pressed={nav.bucket === key} count={secondaryCount(key)} onClick={() => { nav.setBucket(key); close(); }}>
                   {label}
                 </Chip>
               ))}

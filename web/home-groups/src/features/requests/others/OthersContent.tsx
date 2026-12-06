@@ -57,15 +57,16 @@ export function OthersContent({
 }: {
   data: RequestsData;
   /** Вкладка: leads — «Хотят открыть группу», homes — «Дают дом» (рабочее место координатора), остальные — по виду. */
-  kind: OtherView;
+  kind: OtherView | 'open-others';
   note: string | null;
   onClosed: (text: string) => void;
   onHideNote: () => void;
 }) {
   const nav = useAppNav();
   const resp = useResponsible(kind);
-  // Все обращения приходят одним списком: делим по вкладкам.
-  const all = useMemo(() => data.others.filter((o) => viewOf(o) === kind), [data.others, kind]);
+  const aggregate = kind === 'open-others';
+  // Из сводки открываем все виды сразу, обычные вкладки сохраняют свои списки.
+  const all = useMemo(() => data.others.filter((o) => aggregate ? o.state === 'open' : viewOf(o) === kind), [aggregate, data.others, kind]);
   const found = useMemo(
     () => filterByResponsible(all.filter((o) => matchesOtherSearch(o, nav.search)), resp.value, resp.myName),
     [all, nav.search, resp.value, resp.myName],
@@ -76,8 +77,9 @@ export function OthersContent({
   // состояниях нет, и скрытый отбор прятал бы обращения без объяснений.
   // Разбирать по справочникам групп есть что только у «уже состоят» и «уже ведут».
   const reconcilable = kind === 'members' || kind === 'leaders';
-  const recFilter: ReconcileFilter = nav.otherFilter === 'open' && reconcilable ? nav.reconcileFilter : 'all';
-  const visible = useMemo(() => filterByReconcile(filterOthers(found, nav.otherFilter), recFilter), [found, nav.otherFilter, recFilter]);
+  const state = aggregate ? 'open' : nav.otherFilter;
+  const recFilter: ReconcileFilter = state === 'open' && reconcilable ? nav.reconcileFilter : 'all';
+  const visible = useMemo(() => filterByReconcile(filterOthers(found, state), recFilter), [found, state, recFilter]);
   const ready = useMemo(() => readyToReconcile(visible), [visible]);
   const readyBulk = useReconcileReady();
   // Карточку ищем во всех обращениях: ссылка на «хочу открыть группу», сделанная до выделения подвкладки, открывается.
@@ -87,21 +89,21 @@ export function OthersContent({
   const selectedView = selected ? viewOf(selected) : null;
   const { update } = nav;
   useEffect(() => {
-    if (selectedView && selectedView !== kind) update({ view: selectedView }, { replace: true });
-  }, [selectedView, kind, update]);
+    if (!aggregate && selectedView && selectedView !== kind) update({ view: selectedView }, { replace: true });
+  }, [aggregate, selectedView, kind, update]);
 
   return (
     <div className={nav.requestId == null ? undefined : styles.work}>
       <div className={styles.main}>
         <ViewSwitch view={kind} others={data.others} items={data.items} onChange={nav.setView} />
         <ClosedNote note={note} onHide={onHideNote} />
-        <div className={styles.bar} role="group" aria-label={t.chipsLabel}>
+        {!aggregate && <div className={styles.bar} role="group" aria-label={t.chipsLabel}>
           {OTHER_FILTERS.map((f) => (
             <Chip key={f} pressed={nav.otherFilter === f} count={counts[f]} onClick={() => nav.setOtherFilter(f)}>
               {FILTER_LABEL[f]}
             </Chip>
           ))}
-        </div>
+        </div>}
         {nav.otherFilter === 'open' && reconcilable && (
           <div className={styles.bar} role="group" aria-label={t.reconcileChipsLabel}>
             {RECONCILE_FILTERS.map((f) => (

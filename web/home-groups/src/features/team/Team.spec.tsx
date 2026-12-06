@@ -63,16 +63,21 @@ describe('«Команда»: плитки и сроки ожидания', () =
   test('плитки показывают итоги из сводки, каждая своё число', async () => {
     open();
     const tiles = await screen.findByRole('region', { name: 'Итоги по заявкам' });
-    const numberOf = (label: string) => within(tiles).getByText(label).parentElement!;
-    expect(numberOf('Открытых заявок')).toHaveTextContent('41');
-    expect(numberOf('Никто не взял')).toHaveTextContent('7');
-    expect(numberOf('Ждут звонка')).toHaveTextContent('5');
-    expect(numberOf('Ждут больше недели')).toHaveTextContent('9');
-    expect(numberOf('Утверждено за неделю')).toHaveTextContent('13');
+    expect(within(tiles).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Никто не взял: 7. Открыть список', 'Ждут звонка: 5. Открыть список',
+      'Ждут больше недели: 9. Открыть список', 'Открытые обращения: 4. Открыть список',
+    ]);
+    const details = screen.getByText('Подробнее', { selector: 'summary' });
+    expect(details.parentElement).not.toHaveAttribute('open');
+    await userEvent.setup().click(details);
+    const statistics = section('Сводные показатели заявок');
+    expect(within(statistics).getByText('Открытых заявок').parentElement).toHaveTextContent('41');
+    expect(within(statistics).getByText('Утверждено за неделю').parentElement).toHaveTextContent('13');
   });
 
   test('сроки ожидания: у каждой полосы подпись и число текстом', async () => {
     open();
+    await userEvent.setup().click(await screen.findByText('Подробнее', { selector: 'summary' }));
     const aging = await screen.findByRole('list', { name: 'Открытые заявки по сроку ожидания' });
     const rows = within(aging).getAllByRole('listitem');
     expect(rows.map((r) => r.textContent)).toEqual([
@@ -82,6 +87,36 @@ describe('«Команда»: плитки и сроки ожидания', () =
       '15 дней и больше3',
       'Дата неизвестна0',
     ]);
+  });
+
+  test.each([
+    ['Никто не взял', 'open', '-', ['Без ответственного']],
+    ['Ждут звонка', 'callback', '*', ['Перезвон другого']],
+    ['Ждут больше недели', 'open', '*', ['Перезвон другого', 'Заявка на восьмой день']],
+  ])('плитка «%s» открывает ровно посчитанные заявки', async (label, bucket, responsible, names) => {
+    const fixtures = buildRequests();
+    const base = fixtures.items[0]!;
+    const items = [
+      { ...base, id: 1, fio: 'Без ответственного', bucket: 'ready', waitingDays: 7, responsible: ' ' },
+      { ...base, id: 2, fio: 'Перезвон другого', bucket: 'callback', waitingDays: 9, responsible: 'Анна' },
+      { ...base, id: 3, fio: 'Заявка на восьмой день', bucket: 'human', waitingDays: 8, responsible: 'Я' },
+      { ...base, id: 4, fio: 'Уже утверждённая', bucket: 'done', waitingDays: 30, responsible: null },
+      { ...base, id: 5, fio: 'Дата не известна', bucket: 'ready', waitingDays: null, responsible: 'Анна' },
+    ] as const;
+    stubFetchWithFixtures({
+      team: () => json(view({ totals: { open: 4, unassigned: 1, callback: 1, over7: 2, approvedWeek: 0, otherOpen: 0 } })),
+      requests: () => json({ ...fixtures, items }),
+      me: () => json({ role: 'admin', person: { name: 'Я', teamKinds: ['distributor'] } }),
+    });
+    renderAt(<App />, '/?tab=team&q=посторонний+поиск');
+    const tiles = await screen.findByRole('region', { name: 'Итоги по заявкам' });
+    await userEvent.setup().click(within(tiles).getByRole('button', { name: `${label}: ${names.length}. Открыть список` }));
+    const list = await screen.findByRole('list', { name: 'Список заявок' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(names.length);
+    names.forEach((name) => expect(within(list).getByRole('button', { name })).toBeInTheDocument());
+    expect(currentSearch().get('bucket')).toBe(bucket);
+    expect(currentSearch().get('resp')).toBe(responsible);
+    expect(currentSearch().has('q')).toBe(false);
   });
 });
 
@@ -154,6 +189,7 @@ describe('«Команда»: без движения', () => {
 describe('«Команда»: что сделано за неделю', () => {
   test('таблица по логинам и пояснение про общий вход', async () => {
     open();
+    await userEvent.setup().click(await screen.findByText('Подробнее', { selector: 'summary' }));
     const table = await screen.findByRole('table', { name: 'Действия за 7 дней по логинам' });
     expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
       'Логин',
@@ -173,6 +209,7 @@ describe('«Команда»: что сделано за неделю', () => {
 
   test('без действий таблицы нет, пояснение остаётся', async () => {
     open(view({ activity: [] }));
+    await userEvent.setup().click(await screen.findByText('Подробнее', { selector: 'summary' }));
     expect(await screen.findByText('За 7 дней действий не было.')).toBeInTheDocument();
     expect(screen.getByText(/Пока вход общий/)).toBeInTheDocument();
   });

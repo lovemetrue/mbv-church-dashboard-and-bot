@@ -4,7 +4,7 @@ import { ru } from '../../shared/i18n/ru';
 import { useAppNav } from '../../shared/nav';
 import { ErrorState, LoadingState } from '../../shared/ui';
 import { CampaignScreen } from '../campaign/CampaignScreen';
-import { ActivitySection, AgingSection, StuckSection, Tiles, WorkloadSection } from './TeamSections';
+import { ActivitySection, AgingSection, DetailTotals, StuckSection, Tiles, WorkloadSection } from './TeamSections';
 import { ExportSection } from './ExportSection';
 import { parseTeamSection, TeamSwitch } from './TeamSwitch';
 import styles from './Team.module.css';
@@ -52,11 +52,19 @@ export function TeamContent({ data }: { data: TeamView }) {
     <div className={styles.page}>
       <Tiles totals={data.totals} />
       <div className={styles.grid}>
-        <AgingSection aging={data.aging} />
-        <WorkloadSection workload={data.workload} />
         <StuckSection stuck={data.stuck} />
-        <ActivitySection activity={data.activity} />
+        <WorkloadSection workload={data.workload} />
       </div>
+      <details className={styles.details}>
+        <summary>{ru.team.details}</summary>
+        <div className={styles.detailContent}>
+          <DetailTotals totals={data.totals} />
+          <div className={styles.grid}>
+            <AgingSection aging={data.aging} />
+            <ActivitySection activity={data.activity} />
+          </div>
+        </div>
+      </details>
       <ExportSection />
     </div>
   );

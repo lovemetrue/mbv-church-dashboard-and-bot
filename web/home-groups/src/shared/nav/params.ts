@@ -7,8 +7,8 @@ import { isBucketFilter, type BucketFilter } from '../../entities/buckets';
  *
  *   tab     today (по умолчанию) | requests | groups | team | reference | settings (только полный вход)
  *   q       поиск по заявкам (общий для шапки)
- *   bucket  all (по умолчанию) | queue (к обзвону: ready + callback) | strange (с меткой «Странный человек») | ready | callback | human | done
- *   view    others — «Другие обращения» вместо списка «Хотят в группу»; без параметра — обычный список
+ *   bucket  all (по умолчанию) | open (без утверждённых) | queue (к обзвону: ready + callback) | strange | ready | callback | human | done
+ *   view    вид обращения или open-others — все открытые обращения; без параметра — «Хотят в группу»
  *   ostate  чип списка обращений: done | cancelled | all; без параметра — открытые
  *   orec    отбор открытых обращений по разбору: ready | choose | missing | rest; без параметра — все открытые
  *   resp    «В работе у»: имя ответственного, RESP_NOBODY («-») — заявки, которые никто не взял, RESP_MINE («~») — свои

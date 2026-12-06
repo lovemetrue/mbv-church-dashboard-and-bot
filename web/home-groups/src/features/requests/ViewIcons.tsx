@@ -7,6 +7,11 @@ import type { RequestsView } from '../../entities/others';
 const ICON = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, focusable: false } as const;
 
 export const VIEW_ICONS: Record<RequestsView, () => JSX.Element> = {
+  'open-others': () => (
+    <svg {...ICON}>
+      <path d="M4 5h16v12H9l-5 4zM8 9h8M8 13h5" />
+    </svg>
+  ),
   // Хотят в группу: человек с плюсом.
   wait: () => (
     <svg {...ICON}>

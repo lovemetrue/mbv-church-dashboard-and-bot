@@ -58,18 +58,19 @@
 }
 
 /* ── плитки ──────────────────────────────────────────────────────────────── */
-.tiles {
+.tiles,
+.detailTiles {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 10px;
   margin: 0;
 }
-@media (max-width: 900px) {
-  .tiles {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+.tiles {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
-@media (max-width: 560px) {
+.detailTiles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 700px) {
   .tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -128,6 +129,28 @@
 .tile:has(.tileLink:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+.warn .tileLink {
+  color: inherit;
+}
+
+.details > summary {
+  box-sizing: border-box;
+  min-height: var(--tap);
+  padding: 11px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.details > summary::marker {
+  color: var(--accent);
+}
+.detailContent {
+  display: grid;
+  gap: 12px;
+  padding-top: 12px;
 }
 
 /* ── разделы ─────────────────────────────────────────────────────────────── */

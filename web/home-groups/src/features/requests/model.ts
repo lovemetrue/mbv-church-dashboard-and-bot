@@ -45,16 +45,19 @@ export function searchRequests(items: readonly RequestItem[], query: string): Re
  */
 export function filterByResponsible<T extends Pick<RequestItem, 'responsible'>>(items: readonly T[], who: string, myName?: string | null): T[] {
   if (!who || who === RESP_ALL) return [...items];
-  if (who === RESP_NOBODY) return items.filter((r) => !r.responsible);
+  if (who === RESP_NOBODY) return items.filter((r) => !r.responsible?.trim());
   // Без имени (общий вход) «мои» не к чему привязать — показываем всё, а не пустой список.
-  if (who === RESP_MINE) return myName ? items.filter((r) => !r.responsible || r.responsible === myName) : [...items];
-  return items.filter((r) => r.responsible === who);
+  if (who === RESP_MINE) return myName ? items.filter((r) => !r.responsible?.trim() || r.responsible.trim() === myName) : [...items];
+  return items.filter((r) => r.responsible?.trim() === who);
 }
 
 /** Имена для списка «В работе у»: без пустых и повторов, по алфавиту. */
 export function responsibleNames(items: readonly Pick<RequestItem, 'responsible'>[]): string[] {
   const names = new Set<string>();
-  for (const r of items) if (r.responsible) names.add(r.responsible);
+  for (const r of items) {
+    const name = r.responsible?.trim();
+    if (name) names.add(name);
+  }
   return [...names].sort((a, b) => a.localeCompare(b, 'ru'));
 }
 
@@ -90,6 +93,7 @@ export function countBuckets(items: readonly RequestItem[]): BucketCounts {
 export function filterByBucket(items: readonly RequestItem[], bucket: BucketFilter): RequestItem[] {
   const open = items.filter((r) => r.bucket !== 'cancelled');
   if (bucket === 'all') return open;
+  if (bucket === 'open') return open.filter((r) => r.bucket !== 'done');
   if (bucket === 'strange') return open.filter((r) => r.strange !== null);
   if (bucket === 'queue') {
     return [...open.filter((r) => r.bucket === 'callback'), ...open.filter((r) => r.bucket === 'ready')];

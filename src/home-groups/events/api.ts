@@ -5,6 +5,7 @@ import { EventFiles } from './files.js';
 import { EventMessages, eventMessagingOptions, readEventMessage } from './messages.js';
 import { linkEventIdentity } from './identity.js';
 import { EventTemplates } from './templates.js';
+import { managedCampaigns } from './registrations.js';
 import { EventCalendar, eventId } from './calendar.js';
 import { eventRights, moscowDate } from './contracts.js';
 import { EventError, EventPrograms } from './programs.js';
@@ -98,6 +99,7 @@ export function createEventsApi(db: Pool, options: ReturnType<typeof eventMessag
         if (!Number.isSafeInteger(offset) || offset < 0 || offset > 10000) throw new EventError(400, 'Не удалось прочитать страницу архива.');
         return programs.list(url.searchParams.get('archive') === '1', offset);
       }
+      if (id === 'legacy' && read) return { current: !await managedCampaigns(db) };
       if (id === 'preview' && read && rights.write) return programs.preview();
       if (id === 'create' && !read) return programs.create(body);
       if (id && read && id !== 'preview') return programs.get(eventId(id));

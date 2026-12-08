@@ -116,6 +116,9 @@ describe('Мероприятия', () => {
 
   test('удаление сохраняет анкеты и оставляет обращения в работе', async () => {
     const programs = new EventPrograms(db);
+    const events = createEventsApi(db);
+    const legacy = () => events(new URL('http://localhost/api/v1/events/campaigns/legacy'), 'GET', maximum, undefined, 'тест');
+    expect(await legacy()).toEqual({ current: true });
     const campaign = await programs.create(fields());
     const user = await seedUser(db, { id: '301', registered: false });
     const registration = await new EventRegistrations(db).bot(campaign.id, user, { mdgStatus: 'join', address: 'Первый адрес' });
@@ -125,6 +128,7 @@ describe('Мероприятия', () => {
     expect(request).toMatchObject({ id: registration.request!.id, status: 'Новая', event_program_deleted: true });
     expect((await db.query('SELECT id FROM event_surveys')).rowCount).toBe(1);
     expect(await programs.openRegistration()).toBeNull();
+    expect(await legacy()).toEqual({ current: false });
     expect(await new EventKits(db).find(registration.number)).toBeNull();
   });
 

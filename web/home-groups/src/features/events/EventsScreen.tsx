@@ -5,6 +5,7 @@ import { apiGet } from '../../shared/api/client';
 import { useAppNav } from '../../shared/nav';
 import { ErrorState, LoadingState } from '../../shared/ui';
 import { Calendar } from './Calendar';
+import { CampaignScreen } from '../campaign/CampaignScreen';
 import { MessageList } from './Messages';
 import { CampaignTemplates } from './CampaignTemplates';
 import { CampaignForm, DeleteCampaign } from './CampaignForm';
@@ -44,6 +45,8 @@ function Campaigns({ rights }: { rights: Rights }) {
   const list = useEventsQuery<CampaignSummary[]>(archive ? `campaigns?archive=1&offset=${offset}` : 'campaigns');
   const detail = useEventsQuery<CampaignSummary>('campaigns/' + selected, selected !== null);
   const [creating, setCreating] = useState(false);
+  const emptyCurrent = !archive && !selected && list.data?.length === 0;
+  const legacy = useEventsQuery<{ current: boolean }>('campaigns/legacy', emptyCurrent);
   const active = selected ? detail.data : archive ? undefined : list.data?.[0];
   const switchArchive = () => update({ archive: archive ? null : '1', archiveOffset: null, campaignId: null, eventId: null });
   const choose = (row: CampaignSummary) => update({ campaignId: row.id, month: row.startDate.slice(0, 7), day: row.startDate, eventId: null });
@@ -67,7 +70,10 @@ function Campaigns({ rights }: { rights: Rights }) {
       {offset > 0 && <button onClick={() => update({ archiveOffset: String(offset - 24), campaignId: null })}>Предыдущая страница</button>}
       {list.data?.length === 24 && <button onClick={() => update({ archiveOffset: String(offset + 24), campaignId: null })}>Следующая страница</button>}
     </div>}
-    {!archive && !selected && list.data?.length === 0 && <p>Кампания ещё не создана.</p>}
+    {emptyCurrent && legacy.isPending && <LoadingState />}
+    {emptyCurrent && legacy.isError && <ErrorState error={legacy.error} onRetry={() => void legacy.refetch()} />}
+    {emptyCurrent && legacy.data?.current && <CampaignScreen />}
+    {emptyCurrent && legacy.data?.current === false && <p>Текущей кампании нет.</p>}
     {selected && detail.isError && <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />}
     {active && <Campaign key={active.id} rights={rights} row={active} onDelete={() => update({ campaignId: null, eventId: null })} />}
   </>;

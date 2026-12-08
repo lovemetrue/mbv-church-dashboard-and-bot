@@ -17,6 +17,8 @@ import { createLeaderMessage } from '../core/leaderMessage.js';
 import { CoordinatorContactsRepo } from '../db/repos/coordinatorContacts.repo.js';
 import { startAutoMatching } from './matching/scheduler.js';
 import { createHomeGroupsServer } from './server.js';
+import { createEventsApi } from './events/api.js';
+import { eventMessagingOptions } from './events/messages.js';
 import { startGeocoding } from './geocodeJob.js';
 
 const env = (name: string, fallback?: string): string => {
@@ -74,7 +76,7 @@ async function main(): Promise<void> {
     timezone: env('TIMEZONE', 'Europe/Moscow'),
   };
   const bots = serviceFromEnv(db, process.env, schedule, 'домашние группы');
-  const { load, views, matching, placement, settings, errors, staff, creator, registrar, manager, exporter, audit, campaign, botSettings, assistant, llmConfig, geocoderConfig, geocodeAddresses, mapConfig, mapSnapshots, chat, members, contacts, reconciler, strange, genders, relatives, kits, teamRoles, groupDirections, formMeta, help } = composeService(db, engine, {
+  const { load, views, matching, placement, settings, errors, staff, staffRepo, creator, registrar, manager, exporter, audit, campaign, botSettings, assistant, llmConfig, geocoderConfig, geocodeAddresses, mapConfig, mapSnapshots, chat, members, contacts, reconciler, strange, genders, relatives, kits, teamRoles, groupDirections, formMeta, help } = composeService(db, engine, {
     campaignSchedule: schedule,
     // Ключ, провайдер и модель можно менять в «Настройки → Помощник»; пока там пусто, действует `.env`. Ключ в базе шифруется
     // секретом SETTINGS_SECRET, а если его нет — паролем полного входа (смена пароля потребует ввести ключ заново).
@@ -107,6 +109,8 @@ async function main(): Promise<void> {
     registrar,
     manager,
     campaign,
+    events: createEventsApi(db, eventMessagingOptions(process.env, mailerFromEnv(process.env).configured, bots.deps.platforms.has('max'))),
+    isLinkedCatalyst: (login) => staffRepo.isLinkedCatalyst(login),
     botSettings,
     assistant,
     llmConfig,

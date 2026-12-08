@@ -100,6 +100,8 @@ export function OtherCard({ item, onClose, onClosed }: { item: OtherItem; onClos
         </DrawerSection>
       )}
       {item.state === 'open' && item.callback && <div className={styles.callout}>{o.callbackMark}</div>}
+      {item.eventProgramDeleted && <p className={styles.callout}>Кампания удалена. Обращение сохранено.</p>}
+      {item.replacedByRequestId && <p>Заменено <a href={`?tab=requests&req=${item.replacedByRequestId}`}>заявкой №{item.replacedByRequestId}</a>.</p>}
       {item.state === 'cancelled' && item.cancelReason && <div className={styles.callout}>{o.cancelReason(item.cancelReason)}</div>}
       {item.prospects && (
         <DrawerSection>

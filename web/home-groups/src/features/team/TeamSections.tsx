@@ -33,12 +33,12 @@ function TileGrid({ label, tiles, compact = false }: {
   );
 }
 
-export function Tiles({ totals }: { totals: TeamView['totals'] }) {
+export function Tiles({ totals, omitCallback = false }: { totals: TeamView['totals']; omitCallback?: boolean }) {
   const nav = useAppNav();
   return (
     <TileGrid label={t.tilesLabel} tiles={[
       { label: t.tileUnassigned, value: totals.unassigned, tone: totals.unassigned > 0 ? 'warn' : undefined, open: () => nav.goTeamRequests({ who: null }) },
-      { label: t.tileCallback, value: totals.callback, open: () => nav.goTeamRequests({ bucket: 'callback' }) },
+      ...(!omitCallback ? [{ label: t.tileCallback, value: totals.callback, open: () => nav.goTeamRequests({ bucket: 'callback' }) }] : []),
       { label: t.tileOver7, value: totals.over7, tone: totals.over7 > 0 ? 'warn' : undefined, open: () => nav.goTeamRequests({
         filters: [{ field: ru.requests.filters.fields.waiting, op: 'ge', value: '8' }],
       }) },

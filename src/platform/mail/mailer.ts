@@ -11,10 +11,15 @@ export interface MailMessage {
   text: string;
 }
 
+export interface EventMail extends MailMessage {
+  files: { filename: string; content: Buffer; contentType: string }[];
+}
+
 export interface Mailer {
   /** Настроена ли отправка. Если нет, ссылки показываются администратору на экране. */
   readonly configured: boolean;
   send(message: MailMessage): Promise<void>;
+  sendEvent?(message: EventMail): Promise<string>;
 }
 
 export const unconfiguredMailer: Mailer = {
@@ -65,6 +70,12 @@ export function createSmtpMailer(config: SmtpConfig): Mailer {
   });
   return {
     configured: true,
+    async sendEvent(message) {
+      const result = await transport.sendMail({ from: config.from, to: message.to, subject: message.subject, text: message.text,
+        attachments: message.files });
+      if (!result.accepted.length) throw Object.assign(new Error('SMTP отклонил адресата'), { responseCode: 550 });
+      return result.messageId;
+    },
     async send(message) {
       await transport.sendMail({ from: config.from, to: message.to, subject: message.subject, text: message.text });
       // Адрес получателя в журнал процесса не пишем: это персональные данные.

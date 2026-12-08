@@ -561,6 +561,8 @@ export function RequestCard({
       onClose={onClose}
     >
       <StrangeBanner mark={r.strange} />
+      {r.eventProgramDeleted && <p role="status">Кампания удалена. Заявка сохранена.</p>}
+      {r.replacedByRequestId && <p>Заменена <a href={`?tab=requests&req=${r.replacedByRequestId}`}>новой заявкой №{r.replacedByRequestId}</a>.</p>}
       {neighbors && <NeighborsNav n={neighbors} closed={r.bucket === 'done' || neighbors.position === null} />}
       <DrawerSection title={ru.requests.proposalTitle}>
         {/* Пока открыто окно, ошибка показывается в нём. */}

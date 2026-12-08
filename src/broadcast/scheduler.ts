@@ -1,6 +1,7 @@
 import { AdminNotifier } from '../admin/notify.js';
 import type { Deps } from '../deps.js';
 import { dueBroadcast, localDate } from './schedule.js';
+import { managedCampaigns } from '../home-groups/events/registrations.js';
 
 const TICK_MS = 30_000;
 
@@ -63,6 +64,7 @@ export class CampaignScheduler {
       // Ротация истории идёт независимо от кампании: и до её старта, и после конца.
       await this.rotateRequests();
 
+      if (await managedCampaigns(this.deps.db)) return;
       const day = dueBroadcast(this.now(), this.deps.schedule);
       if (day === null) return;
 

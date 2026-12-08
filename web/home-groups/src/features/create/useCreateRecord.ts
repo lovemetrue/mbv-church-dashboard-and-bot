@@ -9,7 +9,7 @@ import { FORM_META_KEY } from './useFormMeta';
 export type CreatePath = 'requests/create' | 'groups/create' | 'people/create' | 'coordinators/create';
 
 /** `registrationNo` приходит только от регистрации участника: у заявки и группы номера регистрации нет. */
-export type CreateResult = { ok: true; id: number; registrationNo?: number } | { ok: false; message: string };
+export type CreateResult = { ok: true; id: number; registrationNo?: number; eventRegistration?: boolean } | { ok: false; message: string };
 
 /**
  * Текст ошибки для человека. Отказ проверки (`bad_request`) сервер пишет по-русски и именно для
@@ -50,7 +50,7 @@ export function useCreateRecord(path: CreatePath) {
       for (const key of [queryKeys.requests, queryKeys.today, queryKeys.groups, queryKeys.people, queryKeys.coordinators, FORM_META_KEY]) {
         void client.invalidateQueries({ queryKey: key });
       }
-      return 'registrationNo' in res ? { ok: true, id: res.id, registrationNo: res.registrationNo } : { ok: true, id: res.id };
+      return 'registrationNo' in res ? { ok: true, id: res.id, registrationNo: res.registrationNo, eventRegistration: res.eventRegistration } : { ok: true, id: res.id };
     } catch (e) {
       return { ok: false, message: createErrorMessage(e) };
     } finally {

@@ -12,6 +12,11 @@ import { createPool } from './db/pool.js';
 import { runMigrations } from './db/migrate.js';
 import { createDeps } from './deps.js';
 import { logger } from './logger.js';
+import { EventWorker } from './home-groups/events/worker.js';
+import { managedCampaigns } from './home-groups/events/registrations.js';
+import { eventMessagingOptions } from './home-groups/events/messages.js';
+import { eventTransport } from './home-groups/events/transports.js';
+import { mailerFromEnv } from './platform/mail/mailer.js';
 
 /** Сколько апдейтов обрабатывается одновременно; меньше пула соединений с базой (см. db/pool.ts). */
 const UPDATE_CONCURRENCY = 16;
@@ -83,11 +88,17 @@ async function main(): Promise<void> {
   }
 
   // Рассылки, не доехавшие до конца из-за остановки процесса, доходят при старте.
-  const resumed = await deps.sender.resumeUnfinished();
+  const resumed = await deps.sender.resumeUnfinished(!await managedCampaigns(db));
   if (resumed.length > 0) logger.info({ broadcasts: resumed.length }, 'незавершённые рассылки досланы');
 
   const scheduler = new CampaignScheduler(deps);
   scheduler.start();
+  const mailer = mailerFromEnv(process.env);
+  const maxAdapter = platforms.get('max');
+  const max = maxAdapter instanceof MaxAdapter ? maxAdapter : undefined;
+  const eventWorker = new EventWorker(db, eventTransport(db, process.env.EVENT_FILES_DIR, max, mailer),
+    eventMessagingOptions(process.env, mailer.configured, Boolean(max)), logger);
+  eventWorker.start();
   // Сообщения после «Утвердить» в «Домашних группах»: их ставит в очередь другой сервис, отправляет бот.
   const placementNotices = new PlacementNoticeSender({ notices: deps.notices, platforms, logger });
   placementNotices.start();
@@ -107,6 +118,7 @@ async function main(): Promise<void> {
     stopping = true;
     logger.info({ signal }, 'останавливаюсь');
     scheduler.stop();
+    await eventWorker.stop();
     await placementNotices.stop();
     for (const platform of platforms.values()) {
       await platform.stop().catch((err) => logger.warn({ err }, 'ошибка остановки адаптера'));

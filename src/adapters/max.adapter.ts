@@ -212,16 +212,20 @@ export class MaxAdapter implements Platform {
   }
 
   async sendFile(chatId: string, file: OutFile, caption?: string): Promise<void> {
+    await this.sendFileTo(chatId, file, false, caption);
+  }
+
+  private async sendFileTo(address: string, file: OutFile, direct: boolean, caption?: string): Promise<string> {
     // Из Buffer SDK назвал бы файл случайным UUID без расширения,
     // поэтому пишем во временный файл с нужным именем и отдаём путь.
     const dir = await mkdtemp(path.join(tmpdir(), 'church40-'));
-    const filePath = path.join(dir, file.name);
+    const name = path.basename(file.name);
+    const filePath = path.join(dir, !name || name === '.' || name === '..' ? 'document.pdf' : name);
     try {
       await writeFile(filePath, file.content);
       const attachment = await this.bot.api.uploadFile({ source: filePath });
-      await this.bot.api.sendMessageToChat(Number(chatId), caption ?? file.name, {
-        attachments: [attachment.toJson()],
-      });
+      const send = direct ? this.bot.api.sendMessageToUser : this.bot.api.sendMessageToChat;
+      return (await send(Number(address), caption ?? file.name, { attachments: [attachment.toJson()] })).body.mid;
     } catch (err) {
       throw maxSendError(err);
     } finally {
@@ -230,6 +234,10 @@ export class MaxAdapter implements Platform {
   }
 
   async sendPhoto(chatId: string, photo: OutFile, caption?: string): Promise<void> {
+    await this.sendPhotoTo(chatId, photo, false, caption);
+  }
+
+  private async sendPhotoTo(address: string, photo: OutFile, direct: boolean, caption?: string): Promise<string> {
     /*
      * Картинку отдаём Buffer'ом, а не путём к файлу, — иначе она не доходит.
      *
@@ -250,9 +258,8 @@ export class MaxAdapter implements Platform {
      */
     try {
       const attachment = await this.bot.api.uploadImage({ source: photo.content });
-      await this.bot.api.sendMessageToChat(Number(chatId), caption ?? '', {
-        attachments: [attachment.toJson()],
-      });
+      const send = direct ? this.bot.api.sendMessageToUser : this.bot.api.sendMessageToChat;
+      return (await send(Number(address), caption ?? '', { attachments: [attachment.toJson()] })).body.mid;
     } catch (err) {
       throw maxSendError(err);
     }
@@ -261,6 +268,17 @@ export class MaxAdapter implements Platform {
   /** Формат диплинков MAX не подтверждён документацией, поэтому QR несёт номер текстом. */
   deepLink(): string | null {
     return null;
+  }
+
+  async sendCampaignPart(userId: string, part: { text: string } | { file: OutFile }): Promise<string> {
+    if ('file' in part) {
+      return part.file.mime.startsWith('image/') ? this.sendPhotoTo(userId, part.file, true) : this.sendFileTo(userId, part.file, true);
+    }
+    try {
+      return (await this.bot.api.sendMessageToUser(Number(userId), part.text, { disable_link_preview: true })).body.mid;
+    } catch (error) {
+      throw maxSendError(error);
+    }
   }
 
   async canReach(chatId: string): Promise<boolean> {

@@ -61,6 +61,7 @@ const CSP = [
   "base-uri 'none'",
   "form-action 'self'",
   "frame-ancestors 'none'",
+  "frame-src 'self'",
 ].join('; ');
 
 /**
@@ -79,7 +80,13 @@ const MAP_CSP = CSP.split('; ').map((rule) => {
   return rule;
 }).join('; ');
 
+import type { EventsApi } from './events/api.js';
+import { eventRights } from './events/contracts.js';
+import { EventError } from './events/programs.js';
+
 export interface HomeGroupsDeps {
+  events?: EventsApi;
+  isLinkedCatalyst?: (login: string) => Promise<boolean>;
   /** Вход: общие логины или личные поверх них (`PersonalAuth`); сервер не знает, какой режим включён. */
   auth: AuthPort;
   /** Личные входы: пользователи, ссылки на пароль, сброс. */
@@ -931,17 +938,18 @@ export function createHomeGroupsServer(deps: HomeGroupsDeps) {
   }
 
   /** QR и печатная карточка регистрации: за сессией (проверена выше), с именем и телефоном — кэшировать нельзя. */
-  async function handlePerson(res: ServerResponse, id: number, what: string): Promise<void> {
+  async function handlePerson(res: ServerResponse, id: number, what: string, no?: number): Promise<void> {
     if (what === 'qr') {
-      const png = await deps.registrar.qr(id);
+      const png = await deps.registrar.qr(id, no);
       if (!png) { sendJson(res, 404, { error: 'not_found' }); return; }
       res.writeHead(200, { ...BASE_HEADERS, 'content-type': 'image/png', 'cache-control': 'no-store' });
       res.end(png);
       return;
     }
-    const info = await deps.registrar.card(id);
+    const info = await deps.registrar.card(id, no);
     if (!info) { sendText(res, 404, 'Регистрация не найдена.'); return; }
-    sendHtml(res, 200, registrationCardPage(info, `/api/v1/people/${id}/qr`, LOGO_PATH));
+    const pinned = info.campaign ? info.registrationNo : no;
+    sendHtml(res, 200, registrationCardPage(info, `/api/v1/people/${id}/qr${pinned === undefined ? '' : '?registration=' + pinned}`, LOGO_PATH));
   }
 
   /** Правка инструкций агентов: только полный вход, как и весь раздел «Настройки». */
@@ -1014,6 +1022,12 @@ export function createHomeGroupsServer(deps: HomeGroupsDeps) {
     sendJson(res, 200, outcome);
   }
 
+  async function eventAccess(role: Role, sid: string | undefined) {
+    const identity = role !== 'super' && role !== 'registration' ? await deps.auth.identityOf?.(sid) : null;
+    const catalyst = identity && await deps.isLinkedCatalyst?.(identity.login);
+    return eventRights({ role, person: catalyst ? { teamKinds: ['catalyst'] } : null });
+  }
+
   async function handleApi(req: IncomingMessage, res: ServerResponse, path: string, sid: string | undefined): Promise<void> {
     // Стойка регистрации закрыта одним местом, до разбора маршрутов: новый маршрут ей недоступен, пока его не впишут
     // в `deskAllows`, — а не открыт, пока о ней не вспомнят.
@@ -1023,6 +1037,41 @@ export function createHomeGroupsServer(deps: HomeGroupsDeps) {
     }
     if ((await deps.auth.roleOf(sid)) === 'readonly' && !readonlyAllows(req.method ?? 'GET', path)) {
       sendJson(res, 403, { error: 'forbidden', message: 'Вход «Только чтение» ничего не меняет и не видит «Настроек» и сводки «Команды».' } satisfies ActionError);
+      return;
+    }
+    if (path.startsWith('/api/v1/events/') && deps.events) {
+      const viewer = await viewerOf(sid);
+      if (!viewer || !(await deps.auth.verify(sid))) { sendJson(res, 401, { error: 'unauthorized' }); return; }
+      const rights = await eventAccess(viewer.role, sid);
+      const method = req.method ?? 'GET';
+      if (method !== 'GET' && !rights.write) { sendJson(res, 403, { error: 'forbidden' }); return; }
+      const url = new URL(req.url ?? path, 'http://localhost');
+      const uploading = method === 'POST' && /^\/api\/v1\/events\/(?:calendar|messages)\/[^/]+\/files$/.test(path);
+      const input = method === 'POST' && !uploading ? await readAuthedJson(req, res, sid) : { body: undefined };
+      if (!input) return;
+      try {
+        res.setHeader('Cache-Control', 'private, no-store');
+        const actor = (await deps.auth.identityOf?.(sid))?.login ?? deps.actorName(viewer.role);
+        const result = await deps.events(url, method, rights, input.body, actor, uploading ? req : undefined);
+        if (result && typeof result === 'object' && 'download' in result && result.download) {
+          const { entry, stream } = result.download;
+          const attachment = url.searchParams.get('download') === '1' ? 'attachment' : 'inline';
+          const name = encodeURIComponent(entry.filename).replace(/['()*]/g, (c) => '%' + c.charCodeAt(0).toString(16));
+          res.writeHead(200, {
+            'Content-Type': entry.mime, 'Content-Length': entry.size,
+            'Content-Disposition': attachment + "; filename*=UTF-8''" + name,
+            'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': 'sandbox',
+            'Cache-Control': 'private, no-store', 'Cross-Origin-Resource-Policy': 'same-origin',
+          });
+          stream.on('error', () => res.destroy()).pipe(res);
+          return;
+        }
+        if (method === 'POST') deps.invalidateViews();
+        sendJson(res, 200, result);
+      } catch (error) {
+        if (!(error instanceof EventError)) throw error;
+        sendJson(res, error.status, { message: error.message });
+      }
       return;
     }
     const act = req.method === 'POST' ? ACTION_PATH.exec(path) : null;
@@ -1084,7 +1133,7 @@ export function createHomeGroupsServer(deps: HomeGroupsDeps) {
       if (!role) { sendJson(res, 401, { error: 'unauthorized' }); return; }
       const identity = await deps.auth.identityOf?.(sid);
       const person = identity ? await deps.staff.personOf(identity.login) : null;
-      const me: Me = { role, assistant: await deps.assistant.status(), ...(person ? { person } : {}) };
+      const me: Me = { role, ...(deps.events ? { events: await eventAccess(role, sid) } : {}), assistant: await deps.assistant.status(), ...(person ? { person } : {}) };
       sendJson(res, 200, me);
       return;
     }
@@ -1144,7 +1193,12 @@ export function createHomeGroupsServer(deps: HomeGroupsDeps) {
       return;
     }
     const person = PERSON_PATH.exec(path);
-    if (person) { await handlePerson(res, Number(person[1]), person[2]!); return; }
+    if (person) {
+      const no = new URL(req.url ?? path, 'http://localhost').searchParams.get('registration');
+      if (no !== null && !/^[1-9][0-9]{0,8}$/.test(no)) { sendJson(res, 400, { error: 'bad_request' }); return; }
+      await handlePerson(res, Number(person[1]), person[2]!, no === null ? undefined : Number(no));
+      return;
+    }
     if (path === LOGO_PATH) {
       const png = deps.logo ? await deps.logo() : null;
       if (!png) { sendJson(res, 404, { error: 'not_found' }); return; }
@@ -1153,6 +1207,8 @@ export function createHomeGroupsServer(deps: HomeGroupsDeps) {
       return;
     }
     if (path === '/api/v1/campaign') {
+      const viewer = await viewerOf(sid);
+      if (deps.events && (!viewer || !(await eventAccess(viewer.role, sid)).campaign)) { sendJson(res, 403, { error: 'forbidden' }); return; }
       const view = await deps.campaign();
       if (!view) { sendJson(res, 404, { error: 'not_found' }); return; }
       sendJson(res, 200, view);
@@ -1191,7 +1247,8 @@ export function createHomeGroupsServer(deps: HomeGroupsDeps) {
     if (path === '/api/v1/form-meta') {
       const viewer = await viewerOf(sid);
       if (!viewer) { sendJson(res, 401, { error: 'unauthorized' }); return; }
-      sendJson(res, 200, await deps.formMeta());
+      const campaignRegistrationId = deps.events && viewer.role !== 'readonly' ? await deps.registrar.campaignId() : undefined;
+      sendJson(res, 200, { ...await deps.formMeta(), campaignRegistrationId });
       return;
     }
 

@@ -5,11 +5,19 @@ import type { Deps } from '../deps.js';
 import { campaignIsActive } from '../broadcast/schedule.js';
 import { AdminFlow } from './flows/admin.flow.js';
 import { extraQuestionsEnabled } from './rollout.js';
-import { handleUpdate, profileRows, type Draft, type OutAction, type Participant } from './fsm.js';
+import { askConsent, askFio, showSummary, handleUpdate, profileRows, type Draft, type OutAction, type Participant } from './fsm.js';
 import { kitPayload, parseKitPayload, qrPng } from './qr.js';
 import { SendError, type IncomingUpdate, type Platform, type UpdateCtx } from './platform.js';
 import { CB, KIT_DATE, T, menuKeyboard } from './texts.js';
 import type { RequestWithUser } from '../db/repos/requests.repo.js';
+
+import { UUID } from '../home-groups/events/contracts.js';
+import { EventError, EventPrograms } from '../home-groups/events/programs.js';
+import { canonicalEventUser } from '../home-groups/events/identity.js';
+import { EventRegistrations, managedCampaigns, savedDraft } from '../home-groups/events/registrations.js';
+
+const CAMPAIGN = 'campaign:';
+const CONFIRM_CAMPAIGN = 'campaign-confirm:';
 
 const USER_HELP = [
   'Я бот регистрации на кампанию.',
@@ -148,14 +156,66 @@ export class Router {
     }
 
     const session = await this.deps.sessions.get(user.id);
+    const managed = await managedCampaigns(this.deps.db);
+    const open = managed ? await new EventPrograms(this.deps.db).openRegistration() : null;
+    const profileId = managed ? await canonicalEventUser(this.deps.db, user.id) : user.id;
+    const { rows: eventRows } = managed ? await this.deps.db.query<{ registration_no: number; issued: boolean }>(
+      `SELECT r.registration_no, EXISTS (SELECT 1 FROM event_kit_issues k WHERE k.registration_id = r.id AND k.undone_at IS NULL) AS issued
+       FROM event_registrations r JOIN event_programs p ON p.id = r.program_id
+       WHERE r.user_id = $1 AND p.deleted_at IS NULL ORDER BY r.registered_at DESC LIMIT 1`, [profileId],
+    ) : { rows: [] };
+    const recent = eventRows[0];
+    const campaignButton = open ? [{ kind: 'callback' as const, text: 'Кампания', data: CAMPAIGN + open.id }] : null;
+    if (update.kind === 'callback' && update.data.startsWith(CAMPAIGN)) {
+      if (!open || update.data !== CAMPAIGN + open.id) {
+        await platform.sendMessage(update.ctx.chatId, { text: 'Запись на эту кампанию закрыта. Откройте меню заново.' });
+        return;
+      }
+      const profile = profileId === user.id ? user : await this.deps.users.findById(profileId) ?? user;
+      const previous = savedDraft(profile, session.draft);
+      const membership = await this.deps.db.query<{ role: 'leader' | 'member' }>(
+        `SELECT 'leader' AS role FROM groups WHERE archived_at IS NULL AND status = 'Функционирует'
+           AND (leader_user_id = $1 OR co_leader_user_id = $1)
+         UNION ALL SELECT 'member' FROM group_members m JOIN groups g ON g.id = m.group_id
+           WHERE m.user_id = $1 AND m.archived_at IS NULL AND g.archived_at IS NULL AND g.status = 'Функционирует' LIMIT 1`, [profileId],
+      );
+      const draft = { ...previous, mdgStatus: membership.rows[0]?.role ?? previous.mdgStatus, eventProgramId: open.id };
+      const next = !draft.consent ? askConsent() : draft.fio && draft.phone && draft.church && (profile.complete || recent)
+        ? showSummary(draft) : askFio(draft);
+      await this.deps.sessions.set(user.id, next.state, { ...next.draft, eventProgramId: open.id });
+      await platform.sendMessage(update.ctx.chatId, {
+        text: open.title + (open.started ? '\nКампания уже идёт. После записи вам будут доступны будущие рассылки.' : ''),
+      });
+      for (const action of next.actions) {
+        await this.send(platform, update.ctx, user.id, this.campaignAction(action, open.id), admin);
+      }
+      return;
+    }
+    const program = session.draft.eventProgramId;
+    let input = update;
+    if (update.kind === 'callback' && (update.data.startsWith(CONFIRM_CAMPAIGN) || (managed && update.data === CB.confirm))) {
+      if (!program || !UUID.test(program) || open?.id !== program || update.data !== CONFIRM_CAMPAIGN + program || session.state !== 'summary') {
+        await platform.sendMessage(update.ctx.chatId, { text: 'Это подтверждение больше недоступно. Откройте «Кампания» в меню.' });
+        return;
+      }
+      input = { ...update, data: CB.confirm };
+    }
+    if (managed && (update.kind === 'start' || (!program && !user.registration_no && session.state !== 'menu'))) {
+      if (update.kind === 'start' || !program) await this.deps.sessions.set(user.id, 'menu', {});
+      await platform.sendMessage(update.ctx.chatId, {
+        text: open ? 'Выберите «Кампания», чтобы записаться.' : 'Сейчас запись на кампанию закрыта.',
+        buttons: [...(campaignButton ? [campaignButton] : []), ...(recent || user.registration_no ? menuKeyboard() : [])],
+      });
+      return;
+    }
     // Регистрация считается состоявшейся с момента присвоения номера.
-    const registered = user.registration_no !== null;
+    const registered = !program && (recent !== undefined || user.registration_no !== null);
     // Открытые заявки нужны диалогу, чтобы не плодить повторные по одной и той же кнопке.
-    const openRequests = registered ? await this.deps.requests.openTypes(user.id) : [];
+    const openRequests = registered ? await this.deps.requests.openTypes(profileId) : [];
     // Считаем только вопросы: у заявок на группу запрет на повтор, а вопросов
     // может быть несколько, там ограничение по числу неотвеченных.
     const openQuestions = openRequests.includes('question')
-      ? await this.deps.requests.openCount(user.id, 'question')
+      ? await this.deps.requests.openCount(profileId, 'question')
       : 0;
     /*
      * Сверка телефона перед заявкой на открытие группы.
@@ -175,17 +235,17 @@ export class Router {
 
     const participant: Participant | undefined = registered
       ? {
-          complete: user.complete,
-          registrationNo: user.registration_no,
+          complete: user.complete || recent !== undefined,
+          registrationNo: recent?.registration_no ?? user.registration_no,
           mdgStatus: user.mdg_status,
-          kitIssued: user.kit_issued_at !== null,
+          kitIssued: recent?.issued ?? (user.kit_issued_at !== null),
         }
       : undefined;
 
     const result = handleUpdate({
       state: session.state,
       draft: session.draft,
-      update,
+      update: input,
       registered,
       participant,
       openRequests,
@@ -211,7 +271,21 @@ export class Router {
      * поэтому падение соседнего не должно стоить человеку заявки — самого
      * важного из того, что тут происходит.
      */
+    const finishing = result.effects.some((effect) => effect.kind === 'finish');
+    if (program && finishing) {
+      try {
+        const registration = await new EventRegistrations(this.deps.db).bot(program, user.id, result.draft);
+        assignedNo = registration.number;
+        if (registration.request) created.push(registration.request);
+      } catch (error) {
+        if (!(error instanceof EventError)) throw error;
+        await platform.sendMessage(update.ctx.chatId, { text: error.message });
+        return;
+      }
+    }
     for (const effect of result.effects) {
+      if (program && effect.kind !== 'consent') continue;
+      if (managed && effect.kind === 'finish') continue;
       try {
         switch (effect.kind) {
           case 'consent':
@@ -248,7 +322,8 @@ export class Router {
       }
     }
 
-    await this.deps.sessions.set(user.id, result.state, result.draft);
+    const nextDraft = { ...result.draft, eventProgramId: result.state === 'menu' || result.state === 'idle' ? undefined : program };
+    await this.deps.sessions.set(user.id, result.state, nextDraft);
 
     /*
      * На шаге, где регистрация завершилась, карточка с номером и QR идёт первой,
@@ -257,11 +332,13 @@ export class Router {
      * На всех остальных шагах assignedNo пустой, и порядок обычный.
      */
     if (assignedNo !== null) {
-      await this.sendRegistrationCard(platform, update.ctx.chatId, assignedNo, result.draft);
+      await this.sendRegistrationCard(platform, update.ctx.chatId, assignedNo, result.draft, Boolean(program));
     }
 
     for (const action of result.actions) {
-      await this.send(platform, update.ctx, user.id, action, admin);
+      const outgoing = program ? this.campaignAction(action, program) : action;
+      const buttons = result.state === 'menu' && campaignButton ? [campaignButton, ...outgoing.buttons ?? []] : outgoing.buttons;
+      await this.send(platform, update.ctx, user.id, { ...outgoing, buttons }, admin);
     }
 
     // Клавиатуру служителя показываем при /start: в остальных случаях она уже стоит в чате.
@@ -314,7 +391,9 @@ export class Router {
     chatId: string,
     registrationNo: number,
     draft: Draft,
+    campaign = false,
   ): Promise<void> {
+    const kitHelp = campaign ? 'Покажите этот QR на стойке регистрации, чтобы получить набор.' : T.kitByQr(KIT_DATE);
     try {
       const caption = [
         T.registeredTitle,
@@ -323,7 +402,7 @@ export class Router {
         '',
         ...profileRows(draft),
         '',
-        T.kitByQr(KIT_DATE),
+        kitHelp,
       ].join('\n');
 
       const link = platform.deepLink(kitPayload(registrationNo));
@@ -343,7 +422,7 @@ export class Router {
         // Без фото, но с теми же данными: человеку нужен не только номер,
         // а полная сводка — так же, как если бы карточка отправилась.
         await platform.sendMessage(chatId, {
-          text: [T.registeredTitle, '', T.registrationNo(registrationNo), '', ...profileRows(draft), '', T.kitByQr(KIT_DATE)]
+          text: [T.registeredTitle, '', T.registrationNo(registrationNo), '', ...profileRows(draft), '', kitHelp]
             .join('\n'),
         });
       } catch (fallbackErr) {
@@ -384,6 +463,14 @@ export class Router {
       .get(ctx.platform)
       ?.sendMessage(ctx.chatId, { text: `Не знаю такую команду.\n\n${T.menuHint}`, buttons: menuKeyboard() });
     return true;
+  }
+
+  private campaignAction(action: OutAction, program: string): OutAction {
+    return {
+      ...action,
+      buttons: action.buttons?.map((row) => row.map((button) => button.kind === 'callback' && button.data === CB.confirm
+        ? { ...button, data: CONFIRM_CAMPAIGN + program } : button)),
+    };
   }
 
   private async send(

@@ -121,6 +121,7 @@ export type Role = 'admin' | 'super' | 'registration' | 'readonly';
 
 export interface Me {
   role: Role;
+  events?: { calendar: boolean; campaign: boolean; write: boolean };
   /**
    * Кто вошёл — только при личном входе. `name` — как человек записан в справочнике команды (так же он стоит в
    * «В работе у» у заявок и в «Координаторе» у групп), а если учётная запись не связана со справочником — ФИО из
@@ -424,6 +425,8 @@ export interface RequestTableFields {
 }
 
 export interface RequestItem {
+  eventProgramDeleted?: boolean;
+  replacedByRequestId?: number;
   /** Метка «Странный человек» (на человеке заявки); null — нет. */
   strange: StrangeMark | null;
   /** Пол человека заявки: без него мужские и женские группы не подбираются. */
@@ -1067,6 +1070,8 @@ export interface OtherReconcile {
 }
 
 export interface OtherItem {
+  eventProgramDeleted?: boolean;
+  replacedByRequestId?: number;
   /** Метка «Странный человек»; null — нет. */
   strange: StrangeMark | null;
   id: number;
@@ -1291,6 +1296,7 @@ export interface CreateRecordOk {
  * leaderName, location, age, preferredContact, comment). Номер регистрации нужен для карточки и QR.
  */
 export interface CreateRegistrationOk {
+  eventRegistration?: boolean;
   ok: true;
   /** id участника: по нему открываются `/api/v1/people/:id/card` и `/qr`. */
   id: number;
@@ -1299,6 +1305,7 @@ export interface CreateRegistrationOk {
 
 /** Справочники для форм: серверные списки, чтобы интерфейс не держал свою копию. */
 export interface FormMeta {
+  campaignRegistrationId?: string | null;
   districts: string[];
   /** Направления групп из справочника («Настройки → Направления»): основное, подростковое, молодёжное служение, филиалы. */
   groupDirections: string[];
@@ -1579,6 +1586,7 @@ export interface PeopleView {
 
 /** Участник на экране «Наборы»: кого нашёл QR или номер регистрации. */
 export interface KitPerson {
+  campaign?: string;
   userId: number;
   registrationNo: number;
   fio: string;
@@ -1615,6 +1623,7 @@ export interface KitFindOk {
 
 /** Строка списка при поиске по ФИО: телефон только хвостом — по нему отличают тёзок, спросив у человека. */
 export interface KitMatch {
+  campaign?: string;
   userId: number;
   registrationNo: number;
   fio: string;

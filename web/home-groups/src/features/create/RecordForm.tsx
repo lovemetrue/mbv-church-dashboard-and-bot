@@ -12,6 +12,7 @@ import { AgeRangeField, ageBounds } from '../../shared/AgeRangeField';
 export interface CreatedRecord {
   id: number;
   registrationNo?: number;
+  eventRegistration?: boolean;
 }
 
 type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
@@ -42,6 +43,7 @@ interface RecordFormProps {
 export function RecordForm({ spec, path, submitLabel, busyLabel, onClose, onCreated, onBusyChange, footnote }: RecordFormProps) {
   const uid = useId();
   const { submit, busy } = useCreateRecord(path);
+  const [hidden] = useState(spec.hidden);
   const [values, setValues] = useState<Record<string, string>>(spec.initial);
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<string | null>(null);
@@ -80,7 +82,7 @@ export function RecordForm({ spec, path, submitLabel, busyLabel, onClose, onCrea
       refs.current[first.name]?.focus();
       return;
     }
-    const fields: Record<string, string> = { ...spec.hidden };
+    const fields: Record<string, string> = { ...hidden };
     for (const f of all) {
       const v = (values[f.name] ?? '').trim();
       if (v) {
@@ -92,7 +94,7 @@ export function RecordForm({ spec, path, submitLabel, busyLabel, onClose, onCrea
     const result = await submit(fields);
     // Окно могли закрыть, пока шёл запрос: запись всё равно создана, подтверждение показывает родитель.
     if (result === null) return;
-    if (result.ok) onCreated({ id: result.id, registrationNo: result.registrationNo });
+    if (result.ok) onCreated({ id: result.id, registrationNo: result.registrationNo, eventRegistration: result.eventRegistration });
     else setServerError(result.message);
   }
 

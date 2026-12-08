@@ -70,7 +70,7 @@ export function KitsScreen() {
 
   const act = (action: 'issue' | 'undo', person: KitPerson) => {
     const mutation = action === 'issue' ? issue : undo;
-    mutation.mutate(person.userId, {
+    mutation.mutate(person.campaign ? { userId: person.userId, registrationNo: person.registrationNo } : person.userId, {
       onSuccess: (out) => setResult({ kind: 'person', person: out.person, done: out.changed ? (action === 'issue' ? 'issued' : 'undone') : null }),
       onError: (error) => setResult({ kind: 'error', message: errorText(error) }),
     });
@@ -169,11 +169,11 @@ function Matches({ items, more, onOpen }: { items: KitMatch[]; more: boolean; on
       {items.length > 1 && <p className={styles.hint}>{t.pick}</p>}
       <ul className={styles.list}>
         {items.map((m) => (
-          <li key={m.userId}>
+          <li key={m.registrationNo}>
             <button type="button" className={styles.row} aria-label={t.open(m.fio)} onClick={() => onOpen(m.registrationNo)}>
               <span className={styles.rowFio}>{m.fio}</span>
               <span className={`${styles.rowMeta} num`}>
-                №{m.registrationNo} · {m.phoneTail ? t.phoneTail(m.phoneTail) : t.noPhone}
+                №{m.registrationNo}{m.campaign ? ` · ${m.campaign}` : ''} · {m.phoneTail ? t.phoneTail(m.phoneTail) : t.noPhone}
                 {m.issuedAt && <span className={styles.issuedMark}>{t.issuedMark}</span>}
               </span>
             </button>
@@ -203,7 +203,7 @@ function PersonCard({ result, busy, onIssue, onUndo, onNext }: {
       {done === 'undone' && <p className={styles.doneText}>{t.undone}</p>}
       <p className={styles.fio}>{person.fio}</p>
       <p className={styles.meta}>
-        <span className="num">{t.regNo(person.registrationNo)}</span>
+        <span className="num">{t.regNo(person.registrationNo)}{person.campaign ? ` · ${person.campaign}` : ''}</span>
         {person.phone && <span className="num">{formatPhone(person.phone)}</span>}
       </p>
       <p className={styles.status}>
@@ -237,7 +237,7 @@ function Recent({ query, onOpen }: { query: ReturnType<typeof useKits>; onOpen: 
       ) : (
         <ul className={styles.list}>
           {query.data.recent.map((p) => (
-            <li key={p.userId}>
+            <li key={p.registrationNo}>
               {/* По нажатию — та же карточка, что после поиска: оттуда же и отменяют ошибочную выдачу. */}
               <button type="button" className={styles.row} aria-label={t.open(p.fio)} onClick={() => onOpen(p)}>
                 <span className={styles.rowFio}>{p.fio}</span>

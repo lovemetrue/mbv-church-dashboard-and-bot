@@ -107,8 +107,8 @@ jobs:
 
       # git pull — прямо здесь, а не в scripts/deploy.sh: в первый раз, когда
       # deploy.sh ещё не лежит на сервере, git pull должен успеть его принести
-      # до попытки запуска. Бэкап при деплое больше не делаем — теперь это
-      # отдельный systemd-таймер на сервере (см. deploy/systemd/), а не шаг CI.
+      # до попытки запуска. Перед обновлением берём резервную копию текущей версии.
+      # Если копия не удалась, сервер остаётся на прежнем коммите.
       #
       # Сам деплой идёт на сервере в фоне (scripts/deploy-detached.sh): сборка образов дольше пяти минут, и одна
       # долгая SSH-сессия обрывалась («Broken pipe») — CI краснел, хотя сервер доделывал выкладку. Теперь сессия
@@ -121,7 +121,7 @@ jobs:
           DEPLOY_PATH: ${{ secrets.SSH_DEPLOY_PATH }}
         run: |
           remote() { ssh -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -o ConnectTimeout=20 -p "$SSH_PORT" "$SSH_TARGET" "$@"; }
-          SHA="$(remote "set -eu; cd '$DEPLOY_PATH'; git pull --ff-only origin main >&2; ./scripts/deploy-detached.sh")"
+          SHA="$(remote "set -eu; cd '$DEPLOY_PATH'; ./scripts/backup.sh >&2; git pull --ff-only origin main >&2; ./scripts/deploy-detached.sh")"
           echo "деплой $SHA запущен на сервере, жду итога"
           FROM=0
           # 120 опросов по 15 секунд — полчаса: столько сборка не идёт даже на холодном кэше.

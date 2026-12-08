@@ -30,6 +30,7 @@ COPY web/home-groups ./
 # не копируем: контракт самодостаточен, а лишний src сбрасывал бы кэш сборки
 # интерфейса при каждой правке бота.
 COPY src/home-groups/contracts.ts /app/src/home-groups/contracts.ts
+COPY src/home-groups/events/contracts.ts src/home-groups/events/message-contracts.ts /app/src/home-groups/events/
 RUN npm run build
 
 # ── Итоговый образ ──────────────────────────────────────────────────────────
@@ -54,6 +55,8 @@ COPY scripts ./scripts
 COPY КАК-РАБОТАЕТ-ДАШБОРД.md docs/ИНСТРУКЦИЯ-КООРДИНАТОРА.md docs/база-знаний/ ./help/
 COPY docs/инструкция-координатора ./help/инструкция-координатора
 COPY package.json ./
+
+RUN mkdir -p /app/event-files && chown node:node /app/event-files
 
 # Не работаем под root.
 USER node

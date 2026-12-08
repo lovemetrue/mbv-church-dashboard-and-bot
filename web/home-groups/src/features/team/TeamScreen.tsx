@@ -1,5 +1,5 @@
 import type { TeamView } from '@contracts';
-import { useTeam } from '../../shared/api/queries';
+import { useMe, useTeam } from '../../shared/api/queries';
 import { ru } from '../../shared/i18n/ru';
 import { useAppNav } from '../../shared/nav';
 import { ErrorState, LoadingState } from '../../shared/ui';
@@ -16,6 +16,11 @@ import styles from './Team.module.css';
 export function TeamScreen() {
   const nav = useAppNav();
   const section = parseTeamSection(nav.section);
+  const events = useMe().data?.events;
+  if (events) return <>
+    <button type="button" onClick={() => nav.goTab('today')}>Сводка работы по заявкам</button>
+    <ExportSection />
+  </>;
   return (
     <>
       <TeamSwitch current={section} />
@@ -29,7 +34,7 @@ export function TeamScreen() {
  * Если фоновое обновление не удалось, а прежние данные есть, они остаются на экране с короткой пометкой:
  * пропадать из-за сбоя сети сводке незачем.
  */
-function TeamRequests() {
+export function TeamRequests({ moved = false }: { moved?: boolean }) {
   const query = useTeam();
   if (query.data === undefined) {
     if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
@@ -42,15 +47,15 @@ function TeamRequests() {
           {ru.team.staleError}
         </p>
       )}
-      <TeamContent data={query.data} />
+      <TeamContent data={query.data} moved={moved} />
     </>
   );
 }
 
-export function TeamContent({ data }: { data: TeamView }) {
+export function TeamContent({ data, moved = false }: { data: TeamView; moved?: boolean }) {
   return (
     <div className={styles.page}>
-      <Tiles totals={data.totals} />
+      <Tiles totals={data.totals} omitCallback={moved} />
       <div className={styles.grid}>
         <StuckSection stuck={data.stuck} />
         <WorkloadSection workload={data.workload} />
@@ -65,7 +70,7 @@ export function TeamContent({ data }: { data: TeamView }) {
           </div>
         </div>
       </details>
-      <ExportSection />
+      {!moved && <ExportSection />}
     </div>
   );
 }

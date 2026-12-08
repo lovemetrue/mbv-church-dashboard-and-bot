@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import type { MdgStatus, RequestType } from '../../core/fsm.js';
 import type { PlatformName } from '../../core/platform.js';
 import { logger } from '../../logger.js';
@@ -75,6 +75,8 @@ export interface DashboardRequest {
   user_id: number | null;
   /** …или карточка в «Людях»; одно из двух. Оба null — только у старой удалённой заявки. */
   person_id: number | null;
+  event_program_deleted?: boolean;
+  replaced_by_request_id?: number | null;
   /**
    * Заявка «как пришла»: снимок из таблицы церкви, формы или анкеты бота. Текущие данные человека (поля выше) — из его
    * записи, а это для сверки.
@@ -161,17 +163,17 @@ export interface RequestInput {
 // и его к дате приводит сам запрос через ::date.
 
 export class RequestsRepo {
-  constructor(private readonly db: Pool) {}
+  constructor(private readonly db: Pool | PoolClient) {}
 
   /**
    * `origin` по умолчанию — 'бот': этим методом заводит заявку router.ts на каждый
    * ответ анкеты. Ручная регистрация из дашборда — тот же человек, тот же тип
    * заявки, но пришла она не из чата, поэтому передаёт 'ui' явно.
    */
-  async create(userId: number, type: RequestType, text?: string, origin: 'таблица' | 'бот' | 'ui' = 'бот'): Promise<RequestWithUser> {
+  async create(userId: number, type: RequestType, text?: string, origin: 'таблица' | 'бот' | 'ui' = 'бот', event?: { program: string; registration: string }): Promise<RequestWithUser> {
     const { rows } = await this.db.query<{ id: number }>(
-      'INSERT INTO requests (user_id, type, text, origin) VALUES ($1, $2, $3, $4) RETURNING id',
-      [userId, type, text ?? null, origin],
+      'INSERT INTO requests (user_id, type, text, origin, event_program_id, event_registration_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
+      [userId, type, text ?? null, origin, event?.program ?? null, event?.registration ?? null],
     );
     await this.afterCreate(rows[0]!.id, type);
     const created = await this.findById(rows[0]!.id);
@@ -344,6 +346,7 @@ export class RequestsRepo {
       // Данные человека — из его записи (миграция 057): регистрации или карточки. Поля самой заявки — снимок «как
       // пришла» (raw_*): по нему координатор сверяет, как система поняла заявку, но текущие данные из него не берутся.
       `SELECT r.id, r.user_id, r.person_id::int AS person_id, r.group_id,
+              ep.deleted_at IS NOT NULL AS event_program_deleted, r.replaced_by_request_id,
               ${PERSON('full_name', 'full_name', 'r.fio')} AS fio,
               r.responsible, r.status,
               coalesce(r.requested_at, r.created_at::date) AS date,
@@ -365,12 +368,16 @@ export class RequestsRepo {
               ${PERSON('family_status', 'family_status', 'r.family_status')} AS family,
               -- Вариант семейного положения — у человека (миграция 070); у старой заявки без человека — из её текста.
               ${PERSON('family_kind', 'family_kind', 'family_kind_of(r.family_status)')} AS family_kind,
-              coalesce(r.fio, u.full_name) AS raw_fio, coalesce(r.phone, u.phone) AS raw_phone, r.phones AS raw_phones,
-              coalesce(r.age, u.age) AS raw_age, coalesce(r.place, u.location) AS raw_place,
-              u.schedule_raw AS raw_schedule, u.address_raw AS raw_address
+              coalesce(s.answers->>'fio', r.fio, u.full_name) AS raw_fio,
+              coalesce(s.answers->>'phone', r.phone, u.phone) AS raw_phone, r.phones AS raw_phones,
+              coalesce(s.answers->>'age', r.age, u.age) AS raw_age, coalesce(s.answers->>'location', r.place, u.location) AS raw_place,
+              CASE WHEN s.answers IS NULL THEN u.schedule_raw ELSE s.answers->>'schedule' END AS raw_schedule,
+              CASE WHEN s.answers IS NULL THEN u.address_raw ELSE s.answers->>'address' END AS raw_address
          FROM requests r
          LEFT JOIN users u ON u.id = r.user_id
          LEFT JOIN persons p ON p.id = r.person_id
+         LEFT JOIN event_programs ep ON ep.id = r.event_program_id
+         LEFT JOIN LATERAL (SELECT answers FROM event_surveys WHERE registration_id = r.event_registration_id ORDER BY submitted_at, id LIMIT 1) s ON true
         WHERE r.archived_at IS NULL
         ORDER BY coalesce(r.requested_at, r.created_at::date) DESC, r.id DESC`,
     );
@@ -430,7 +437,9 @@ export class RequestsRepo {
   async deleteOldClosed(retentionDays: number): Promise<number> {
     const { rowCount } = await this.db.query(
       `DELETE FROM requests
-        WHERE status = ANY($2) AND created_at < now() - ($1 || ' days')::interval`,
+        WHERE status = ANY($2) AND created_at < now() - ($1 || ' days')::interval
+          AND event_program_id IS NULL AND replaced_by_request_id IS NULL
+          AND NOT EXISTS (SELECT 1 FROM requests earlier WHERE earlier.replaced_by_request_id = requests.id)`,
       [retentionDays, CLOSED_STATUSES],
     );
     return rowCount ?? 0;

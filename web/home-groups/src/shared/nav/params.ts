@@ -19,13 +19,13 @@ import { isBucketFilter, type BucketFilter } from '../../entities/buckets';
  *   f, rq, col, sort, gb — таблица справочника и вкладки «Группы», см. shared/filters/serialize.ts
  *   sec     раздел «Настроек»; значения и значение по умолчанию знает сам раздел (features/settings)
  */
-export type TabId = 'today' | 'requests' | 'groups' | 'team' | 'reference' | 'settings';
+export type TabId = 'today' | 'requests' | 'groups' | 'team' | 'reference' | 'events' | 'settings';
 /**
  * «Заявки» — рабочее место распределителей, «Группы» — координаторов: та же таблица групп, что в «Справочнике», но под рукой.
  * Выдача наборов вкладки не имеет: отмечают на «Стойке регистрации» (`/registration`) и в боте, а список выданных открывается
  * плиткой «Наборов выдано» в «Команде → Кампания». Старая ссылка `?tab=kits` ведёт на «Сегодня» (см. `parseTab`).
  */
-export const TAB_IDS: readonly TabId[] = ['today', 'requests', 'groups', 'team', 'reference', 'settings'];
+export const TAB_IDS: readonly TabId[] = ['today', 'requests', 'groups', 'team', 'reference', 'events', 'settings'];
 
 /** Вкладки, которые видит только полный вход. */
 const SUPER_ONLY_TABS: readonly TabId[] = ['settings'];
@@ -37,10 +37,10 @@ const READONLY_HIDDEN_TABS: readonly TabId[] = ['settings', 'team'];
  * закрытые вкладки: лучше показать её чуть позже, чем показать обычному входу и убрать.
  * Это только удобство: настоящая защита — 403 от сервера на всех адресах `settings/…`.
  */
-export function visibleTabs(role: Role | undefined): readonly TabId[] {
-  if (role === 'super') return TAB_IDS;
-  if (role === 'readonly') return TAB_IDS.filter((t) => !READONLY_HIDDEN_TABS.includes(t));
-  return TAB_IDS.filter((t) => !SUPER_ONLY_TABS.includes(t));
+export function visibleTabs(role: Role | undefined, calendar = false): readonly TabId[] {
+  return TAB_IDS.filter((tab) => (tab !== 'events' || calendar)
+    && (role === 'super' || !SUPER_ONLY_TABS.includes(tab))
+    && (role !== 'readonly' || !READONLY_HIDDEN_TABS.includes(tab)));
 }
 
 /** Значение `resp` для заявок без ответственного: имя координатора так не называется. */

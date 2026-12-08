@@ -3,6 +3,10 @@ import type { AuditRepo } from '../db/repos/audit.repo.js';
 import type { KitRow, UsersRepo } from '../db/repos/users.repo.js';
 import type { ActionError, KitFindOk, KitIssueOk, KitMatch, KitPerson, KitSearchOk, KitsIssuedView, KitsView } from './contracts.js';
 
+import type { Pool } from 'pg';
+import { EventKits, eventKitCampaign, type EventKitRow } from './events/kits.js';
+import { EventError } from './events/programs.js';
+
 type Failure = { ok: false; error: ActionError['error']; message: string };
 const bad = (message: string): Failure => ({ ok: false, error: 'bad_request', message });
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -63,10 +67,11 @@ const phoneTail = (phone: string | null): string | null => {
  */
 const issuedByLabel = (by: string | null): string | null => (by === null ? null : /^\d+$/.test(by) ? 'бот' : by);
 
-function toPerson(row: KitRow): KitPerson {
+function toPerson(row: KitRow | EventKitRow): KitPerson {
   const phone = row.phone?.trim() ? formatPhone(row.phone.trim()) : '';
   return {
     userId: row.id,
+    ...(eventKitCampaign(row) ? { campaign: eventKitCampaign(row) } : {}),
     registrationNo: row.registration_no,
     fio: row.full_name?.trim() || 'Без имени',
     phone: phone || null,
@@ -87,27 +92,50 @@ export function createKits(deps: {
   users: Pick<UsersRepo, 'kitByRegistrationNo' | 'kitById' | 'markKitIssued' | 'unmarkKitIssued' | 'kitStats' | 'recentKits' | 'searchKits' | 'issuedKits'>;
   audit: Pick<AuditRepo, 'write'>;
   timeZone: string;
+  db?: Pool;
 }) {
+  const events = deps.db ? new EventKits(deps.db) : null;
   const userIdOf = (body: unknown): number | null => {
     const id = isRecord(body) ? body['userId'] : undefined;
     return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : null;
   };
 
+  const change = async (body: unknown, actor: string, issue: boolean): Promise<KitIssueOk | Failure | null> => {
+    if (!events || !isRecord(body) || body.registrationNo === undefined) return null;
+    const id = userIdOf(body);
+    const no = body.registrationNo;
+    if (id === null || typeof no !== 'number' || !Number.isSafeInteger(no) || no <= 0) return bad('Укажите номер регистрации.');
+    try {
+      const result = await events.set(no, id, actor, issue);
+      return result ? { ok: true, changed: result.changed, person: toPerson(result.row) }
+        : { ok: false, error: 'not_found', message: 'Регистрация не найдена.' };
+    } catch (error) {
+      if (!(error instanceof EventError)) throw error;
+      return bad(error.message);
+    }
+  };
+
   return {
     async view(): Promise<KitsView> {
-      const [stats, recent] = await Promise.all([deps.users.kitStats(deps.timeZone), deps.users.recentKits(RECENT)]);
+      const [eventStats, legacy, recent, additional] = await Promise.all([
+        events?.stats(deps.timeZone), deps.users.kitStats(deps.timeZone), deps.users.recentKits(RECENT), events?.list(true, RECENT),
+      ]);
+      const stats = eventStats ?? legacy;
+      const extra = additional ?? [];
+      const recentKits = [...new Map([...recent, ...extra].map((row) => [row.registration_no, row])).values()].map(toPerson).sort((a, b) => (b.issuedAt ?? '').localeCompare(a.issuedAt ?? '')).slice(0, RECENT);
       return {
         generatedAt: new Date().toISOString(),
         registered: stats.registered,
         issued: stats.issued,
         issuedToday: stats.issued_today,
-        recent: recent.map(toPerson),
+        recent: recentKits,
       };
     },
 
     /** Весь список выданных: телефоны здесь полные, маскирует их сервер по вошедшему (`kitsIssuedFor`). */
     async issued(): Promise<KitsIssuedView> {
-      const rows = await deps.users.issuedKits();
+      const found = [...await deps.users.issuedKits(), ...await events?.list(true) ?? []];
+      const rows = [...new Map(found.map((row) => [row.registration_no, row])).values()];
       return { generatedAt: new Date().toISOString(), items: rows.map(toPerson) };
     },
 
@@ -115,7 +143,7 @@ export function createKits(deps: {
       const code = isRecord(body) ? body['code'] : undefined;
       const no = parseKitCode(code);
       if (no === null) return bad('Это не QR регистрации. Наведите камеру на карточку участника или введите номер.');
-      const row = await deps.users.kitByRegistrationNo(no);
+      const row = await events?.find(no) ?? await deps.users.kitByRegistrationNo(no);
       if (!row) return { ok: false, error: 'not_found', message: `Регистрации №${no} нет.` };
       return { ok: true, person: toPerson(row) };
     },
@@ -125,9 +153,12 @@ export function createKits(deps: {
       const words = kitSearchWords(isRecord(body) ? body['query'] : undefined);
       if (words.length === 0) return bad(`Введите хотя бы ${KIT_SEARCH_MIN} буквы имени или фамилии.`);
       // На одну строку больше лимита: так видно, что совпадений больше, без отдельного подсчёта.
-      const rows = await deps.users.searchKits(words, KIT_SEARCH_LIMIT + 1);
+      const eventsFound = await events?.search(words, KIT_SEARCH_LIMIT + 1) ?? [];
+      const legacyFound = await deps.users.searchKits(words, KIT_SEARCH_LIMIT + 1);
+      const rows = [...eventsFound, ...legacyFound.filter((row) => !eventsFound.some((found) => found.registration_no === row.registration_no))];
       const items: KitMatch[] = rows.slice(0, KIT_SEARCH_LIMIT).map((row) => ({
         userId: row.id,
+        ...(eventKitCampaign(row) ? { campaign: eventKitCampaign(row) } : {}),
         registrationNo: row.registration_no,
         fio: row.full_name?.trim() || 'Без имени',
         phoneTail: phoneTail(row.phone),
@@ -137,6 +168,8 @@ export function createKits(deps: {
     },
 
     async issue(body: unknown, actor: string): Promise<KitIssueOk | Failure> {
+      const event = await change(body, actor, true);
+      if (event) return event;
       const id = userIdOf(body);
       if (id === null) return bad('Не указан участник.');
       const before = await deps.users.kitById(id);
@@ -149,6 +182,8 @@ export function createKits(deps: {
     },
 
     async undo(body: unknown, actor: string): Promise<KitIssueOk | Failure> {
+      const event = await change(body, actor, false);
+      if (event) return event;
       const id = userIdOf(body);
       if (id === null) return bad('Не указан участник.');
       const before = await deps.users.kitById(id);

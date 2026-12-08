@@ -26,7 +26,8 @@ export async function setupTestDb(): Promise<Pool> {
 
 export async function truncateAll(db: Pool): Promise<void> {
   await db.query(
-    `TRUNCATE users, sessions, admin_sessions, requests, campaign_days, broadcasts, deliveries, groups, coordinators,
+    `TRUNCATE event_programs, calendar_events, event_files, event_templates, event_person_emails, event_channel_throttle, event_user_aliases,
+       users, sessions, admin_sessions, requests, campaign_days, broadcasts, deliveries, groups, coordinators,
        placement_proposals, placement_notices, request_hints, group_members, persons, strange_marks, person_genders, person_relatives, geocode_cache, assistant_chat_messages, audit_log, app_settings, map_snapshots, system_errors, agent_prompts, staff, staff_tokens, team_roles, group_directions
      RESTART IDENTITY CASCADE`,
   );

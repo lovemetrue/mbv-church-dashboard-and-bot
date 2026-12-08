@@ -59,6 +59,7 @@ export type FsmState =
 export type MdgStatus = 'open' | 'home' | 'join' | 'member' | 'leader';
 
 export interface Draft {
+  eventProgramId?: string;
   consent?: boolean;
   fio?: string;
   phone?: string;
@@ -83,7 +84,7 @@ export interface Draft {
   leaderName?: string;
 }
 
-export type ProfilePatch = Omit<Draft, 'consent' | 'phoneAttempts' | 'followUp' | 'followUpAt'>;
+export type ProfilePatch = Omit<Draft, 'consent' | 'phoneAttempts' | 'followUp' | 'followUpAt' | 'eventProgramId'>;
 
 export type RequestType = 'join_group' | 'lead_group' | 'question' | 'already_member' | 'already_leader';
 
@@ -189,10 +190,10 @@ const stay = (state: FsmState, draft: Draft, actions: OutAction[], effects: Effe
 
 // ── шаги анкеты ─────────────────────────────────────────────────────────────
 
-const askConsent = (): FsmResult =>
+export const askConsent = (): FsmResult =>
   stay('await_consent', {}, [msg(T.greeting, consentKeyboard())]);
 
-const askFio = (draft: Draft): FsmResult => stay('await_fio', draft, [msg(T.askFio)]);
+export const askFio = (draft: Draft): FsmResult => stay('await_fio', draft, [msg(T.askFio)]);
 
 const askPhone = (draft: Draft, effects: Effect[] = []): FsmResult =>
   stay('await_phone', draft, [{ kind: 'request_contact', text: T.askPhone }], effects);
@@ -278,7 +279,7 @@ export function profileRows(draft: Draft): string[] {
   return rows;
 }
 
-function showSummary(draft: Draft, effects: Effect[] = []): FsmResult {
+export function showSummary(draft: Draft, effects: Effect[] = []): FsmResult {
   return stay(
     'summary',
     draft,
@@ -291,7 +292,7 @@ const showMenu = (draft: Draft, text: string): FsmResult =>
   stay('menu', draft, [msg(text, menuKeyboard())]);
 
 function profilePatch(draft: Draft): ProfilePatch {
-  const { consent: _consent, phoneAttempts: _attempts, followUp: _followUp, followUpAt: _at, ...patch } = draft;
+  const { consent: _consent, phoneAttempts: _attempts, followUp: _followUp, followUpAt: _at, eventProgramId: _program, ...patch } = draft;
   return patch;
 }
 
@@ -646,7 +647,7 @@ function awaitConfirm(
 ): FsmResult {
   if (update.kind === 'callback' && update.data === CB.redo) {
     // Согласие переспрашивать не нужно, его человек уже дал.
-    return askFio({ consent: draft.consent });
+    return askFio({ consent: draft.consent, eventProgramId: draft.eventProgramId });
   }
 
   if (update.kind !== 'callback' || update.data !== CB.confirm) {

@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import type { Pool } from 'pg';
 import { Router } from '../src/core/router.js';
+import { randomUUID } from 'node:crypto';
+import { moscowDate } from '../src/home-groups/events/contracts.js';
+import { EventPrograms } from '../src/home-groups/events/programs.js';
 import { createDeps, type Deps } from '../src/deps.js';
 import { CB } from '../src/core/texts.js';
 import { SendError, type IncomingUpdate, type PlatformName, type Platform, type UpdateCtx } from '../src/core/platform.js';
@@ -76,6 +79,34 @@ const dbUser = async (id = USER) =>
   (await db.query('SELECT * FROM users WHERE platform_user_id = $1', [id])).rows[0] as Record<string, unknown>;
 
 describe('регистрация через роутер', () => {
+  test('кнопка кампании привязана к программе, прежнее подтверждение не записывает в новую', async () => {
+    const programs = new EventPrograms(db);
+    const today = moscowDate();
+    const fields = { title: 'Кампания', startDate: today, registrationOpen: today };
+    const first = await programs.create({ ...fields, key: randomUUID(), previousId: null, previousVersion: null });
+    await router.handle(start());
+    expect(tg.sent.some((item) => item.buttons?.flat().some((button) => button.kind === 'callback' && button.data === 'campaign:' + first.id))).toBe(true);
+    await router.handle(tap('campaign:' + first.id));
+    await router.handle(tap(CB.consentYes));
+    await router.handle(text('Иванов Иван Иванович'));
+    await router.handle(contact('79001234567'));
+    await router.handle(tap('church:0'));
+    await router.handle(tap(CB.mdgLeader));
+    const second = await programs.create({ ...fields, key: randomUUID(), previousId: first.id, previousVersion: first.version, cancelling: 0, confirmArchive: true });
+    await router.handle(tap('campaign-confirm:' + first.id));
+    expect((await programs.get(first.id)).registered).toBe(0);
+    expect((await programs.get(second.id)).registered).toBe(0);
+    expect(tg.sent.at(-1)?.text).toContain('подтверждение больше недоступно');
+    await router.handle(tap('campaign:' + second.id));
+    await router.handle(text('Иванов Иван Иванович'));
+    await router.handle(contact('79001234567'));
+    await router.handle(tap('church:0'));
+    await router.handle(tap(CB.mdgLeader));
+    await router.handle(tap('campaign-confirm:' + second.id));
+    expect((await programs.get(second.id)).registered).toBe(1);
+    expect((await dbUser())['registration_no']).toBeNull();
+  });
+
   test('согласие на обработку данных фиксируется в базе', async () => {
     await router.handle(start());
     await router.handle(tap(CB.consentYes));

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
-import { createPool } from '../src/db/pool.js';
-import { importLegacyCampaign } from '../src/home-groups/events/legacy.js';
+import { createPool } from '../../db/pool.js';
+import { importLegacyCampaign } from './legacy.js';
 
 const [manifest, flag, ...rest] = process.argv.slice(2);
 const url = process.env.EVENT_IMPORT_DATABASE_URL;

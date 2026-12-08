@@ -204,7 +204,7 @@ export function composeService(db: Pool, engine: PlanEngineApi, opts: ComposeOpt
   // Район и метро группы по адресу при сохранении — тем же ключом и в тот же кэш координат, что фоновое заполнение.
   const locate = createLocator({ currentKey: () => geocoderConfig.currentKey(), store: geocodeCache, invalidate: () => views.invalidate() });
   const creator = createRecordCreator({ requests: requestsRepo, groups: new GroupsRepo(db), persons: new MembersRepo(db), directions: new GroupDirectionsRepo(db), audit: new AuditRepo(db), notify, locate });
-  const registrar = createRegistrar({ users: new UsersRepo(db), requests: requestsRepo, audit: new AuditRepo(db), notify });
+  const registrar = createRegistrar({ db, users: new UsersRepo(db), requests: requestsRepo, audit: new AuditRepo(db), notify });
   const reconciler = createReconciler({ load, placement });
   const strange = createStrange({ repo: new StrangeRepo(db) });
   const genders = createGenders({
@@ -236,7 +236,7 @@ export function composeService(db: Pool, engine: PlanEngineApi, opts: ComposeOpt
   const audit = (actor: string, action: string, after: unknown) => auditRepo.write(actor, action, 'export', null, after);
   const teamRoles = createTeamRoles({ repo: new TeamRolesRepo(db), audit: auditRepo });
   const groupDirections = createGroupDirections({ repo: new GroupDirectionsRepo(db), audit: auditRepo });
-  const kits = createKits({ users: usersRepo, audit: auditRepo, timeZone: opts.timeZone ?? 'Europe/Moscow' });
+  const kits = createKits({ db, users: usersRepo, audit: auditRepo, timeZone: opts.timeZone ?? 'Europe/Moscow' });
   const formMeta = createFormMeta({ defaultCapacity: opts.defaultCapacity, coordinators: new CoordinatorsRepo(db), teamRoles: new TeamRolesRepo(db), directions: new GroupDirectionsRepo(db), groups: new GroupsRepo(db) });
   return { load, views, matching, placement, settings, errors, staff, staffRepo, appSettings, creator, registrar, manager, exporter, audit, campaign, botSettings, assistant, llmConfig, geocoderConfig, geocodeAddresses, mapConfig, mapSnapshots, chat, members, contacts, reconciler, strange, genders, relatives, kits, teamRoles, groupDirections, formMeta, help };
 }

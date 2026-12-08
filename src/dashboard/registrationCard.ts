@@ -4,6 +4,7 @@ import type { MdgStatus } from '../core/fsm.js';
 
 export interface RegistrationCardInfo {
   registrationNo: number;
+  campaign?: string;
   fullName: string | null;
   phone: string | null;
   church: string | null;
@@ -36,6 +37,7 @@ export function registrationCardPage(info: RegistrationCardInfo, qrUrl: string, 
   const rows: [string, string][] = [['ФИО', info.fullName ?? 'не указано']];
   const phone = formatPhone(info.phone);
   if (phone) rows.push(['Телефон', phone]);
+  if (info.campaign) rows.push(['Кампания', info.campaign]);
   if (info.church) rows.push(['Церковь', info.church]);
   if (info.mdgStatus) rows.push(['Заявка', MDG_LABEL[info.mdgStatus]]);
 
@@ -69,6 +71,6 @@ export function registrationCardPage(info: RegistrationCardInfo, qrUrl: string, 
   <p class="no">Ваш номер регистрации: <b>${info.registrationNo}</b></p>
   <img class="qr" src="${qrUrl}" alt="QR №${info.registrationNo}">
   <dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
-  <p class="kit">Набор участника можно получить ${KIT_DATE}. Покажите этот QR-код служителю или назовите номер регистрации.</p>
+  <p class="kit">${info.campaign ? 'Набор участника можно получить на стойке регистрации.' : `Набор участника можно получить ${KIT_DATE}.`} Покажите этот QR-код служителю или назовите номер регистрации.</p>
 </body></html>`;
 }

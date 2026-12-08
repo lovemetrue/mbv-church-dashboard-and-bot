@@ -11,6 +11,7 @@ import { registrationSpec } from './specs';
 interface Registered {
   id: number;
   registrationNo: number;
+  eventRegistration?: boolean;
 }
 
 /**
@@ -38,7 +39,7 @@ export function RegistrationFlow({
   const registered = (c: CreatedRecord) => {
     // Номер приходит всегда; без него карточку нечем подписать, поэтому такой ответ считаем сбоем сервера.
     if (c.registrationNo === undefined) return;
-    setDone({ id: c.id, registrationNo: c.registrationNo });
+    setDone({ id: c.id, registrationNo: c.registrationNo, eventRegistration: c.eventRegistration });
   };
 
   if (done) {
@@ -54,6 +55,8 @@ export function RegistrationFlow({
       />
     );
   }
+  if (meta.campaignRegistrationId === null) return <p role="status">Запись на кампанию закрыта.</p>;
+
   return (
     <RecordForm
       key={round}
@@ -92,7 +95,7 @@ function RegistrationDone({
       ) : (
         <img
           className={styles.qr}
-          src={registrationQrUrl(done.id)}
+          src={registrationQrUrl(done.id, done.eventRegistration ? done.registrationNo : undefined)}
           alt={r.qrAlt(done.registrationNo)}
           width={200}
           height={200}
@@ -100,7 +103,7 @@ function RegistrationDone({
         />
       )}
       <div className={styles.doneActions}>
-        <LinkButton href={registrationCardUrl(done.id)} variant="primary">
+        <LinkButton href={registrationCardUrl(done.id, done.eventRegistration ? done.registrationNo : undefined)} variant="primary">
           {r.printCard}
         </LinkButton>
         <Button onClick={onAnother}>{r.another}</Button>

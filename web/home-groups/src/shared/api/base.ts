@@ -15,8 +15,8 @@ export const LOGOUT_URL = `${base}logout`;
  * в браузере ссылкой и картинкой, а не через apiGet; адрес строим здесь же, от того же основания,
  * иначе относительный путь уйдёт мимо сервиса.
  */
-export const registrationCardUrl = (personId: number): string => `${API_BASE}people/${personId}/card`;
-export const registrationQrUrl = (personId: number): string => `${API_BASE}people/${personId}/qr`;
+export const registrationCardUrl = (personId: number, no?: number): string => `${API_BASE}people/${personId}/card${no === undefined ? '' : '?registration=' + no}`;
+export const registrationQrUrl = (personId: number, no?: number): string => `${API_BASE}people/${personId}/qr${no === undefined ? '' : '?registration=' + no}`;
 
 /** Режим фикстур: данные берутся из src/fixtures, сеть не нужна. Включается VITE_FIXTURES=1. */
 export const FIXTURES_MODE = import.meta.env.VITE_FIXTURES === '1';

@@ -56,6 +56,7 @@ export const ru = {
   },
 
   tabs: {
+    events: 'Мероприятия',
     label: 'Разделы',
     today: 'Сегодня',
     requests: 'Заявки',

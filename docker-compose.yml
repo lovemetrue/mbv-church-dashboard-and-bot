@@ -6,6 +6,9 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-church}:${POSTGRES_PASSWORD:-church}@db:5432/${POSTGRES_DB:-church40}
       TZ: ${TIMEZONE:-Europe/Moscow}
+      EVENT_FILES_DIR: /app/event-files
+    volumes:
+      - eventfiles:/app/event-files:ro
     depends_on:
       db:
         condition: service_healthy
@@ -113,11 +116,14 @@ services:
       REDIS_URL: redis://valkey:6379/0
       # Собранный интерфейс, см. стадию web в Dockerfile.
       HG_WEB_DIR: /app/web-dist
+      EVENT_FILES_DIR: /app/event-files
       # Внутри контейнера порт зафиксирован и не зависит от .env: env_file сюда
       # тоже попадает, а значение из environment его перекрывает. Так healthcheck
       # и правая часть публикации порта ниже всегда сходятся.
       HG_PORT: 8092
       TZ: ${TIMEZONE:-Europe/Moscow}
+    volumes:
+      - eventfiles:/app/event-files
     # Меняется только порт на хосте: HG_PORT в .env задаёт, куда обращаться снаружи
     # (слева), а внутри контейнера всегда 8092 (справа). Правила про DASHBOARD_BIND
     # те же, что у dashboard: по умолчанию только localhost, снаружи нужен nginx с
@@ -140,3 +146,4 @@ services:
 volumes:
   pgdata:
   valkeydata:
+  eventfiles:

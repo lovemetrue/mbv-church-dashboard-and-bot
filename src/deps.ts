@@ -15,6 +15,7 @@ import { RateLimiter } from './broadcast/throttle.js';
 import type { ScheduleOptions } from './broadcast/schedule.js';
 import { logger as defaultLogger, type Logger } from './logger.js';
 import { PlacementNoticesRepo } from './db/repos/placementNotices.repo.js';
+import { managedCampaigns } from './home-groups/events/registrations.js';
 
 export interface DepsInput {
   db: Pool;
@@ -78,7 +79,8 @@ export function createDeps(input: DepsInput): Deps {
   const limiters = new Map<PlatformName, RateLimiter>();
   for (const name of platforms.keys()) limiters.set(name, new RateLimiter(input.broadcastRate));
 
-  const sender = new BroadcastSender({ deliveries, users, platforms, limiters, logger });
+  const sender = new BroadcastSender({ deliveries, users, platforms, limiters, logger,
+    legacyCampaignEnabled: async () => !await managedCampaigns(db) });
 
   return {
     db,

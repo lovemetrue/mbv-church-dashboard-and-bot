@@ -12,6 +12,7 @@ import { ReferenceScreen } from '../features/reference/ReferenceScreen';
 import { SettingsScreen } from '../features/settings/SettingsScreen';
 import { TeamScreen } from '../features/team/TeamScreen';
 import { TodayScreen } from '../features/today/TodayScreen';
+import { EventsScreen } from '../features/events/EventsScreen';
 import styles from './App.module.css';
 import { Header } from './Header';
 import { PANEL_ID, Tabs, tabDomId } from './Tabs';
@@ -57,7 +58,7 @@ export function App() {
 function HiddenTabGuard() {
   const nav = useAppNav();
   const me = useMe();
-  const hidden = me.data !== undefined && !visibleTabs(me.data.role).includes(nav.tab) && nav.tab !== 'settings';
+  const hidden = me.data !== undefined && !visibleTabs(me.data.role, me.data.events?.calendar).includes(nav.tab) && nav.tab !== 'settings';
   useEffect(() => {
     if (hidden) nav.goTab('today', { replace: true });
   }, [hidden, nav.goTab]);
@@ -67,8 +68,8 @@ function HiddenTabGuard() {
 function Shell() {
   const nav = useAppNav();
   // «Команда» закрыта входу «Только чтение»: их экраны ждут ответа `/me`, чтобы не спросить лишнего.
-  const role = useMe().data?.role;
-  const shown = role ? visibleTabs(role) : [];
+  const me = useMe().data;
+  const shown = me ? visibleTabs(me.role, me.events?.calendar) : [];
   return (
     <div className={styles.wrap}>
       <a className={styles.skip} href="#tabpanel">
@@ -85,6 +86,7 @@ function Shell() {
           {nav.tab === 'groups' && <GroupsScreen />}
           {nav.tab === 'team' && shown.includes('team') && <TeamScreen />}
           {nav.tab === 'reference' && <ReferenceScreen />}
+          {nav.tab === 'events' && me?.events?.calendar && <EventsScreen rights={me.events} />}
           {nav.tab === 'settings' && <SettingsRoute />}
         </main>
       </AssistantChat>

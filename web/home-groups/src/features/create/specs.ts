@@ -255,6 +255,7 @@ export function registrationSpec(meta: FormMeta): FormSpec {
   const c = ru.contact.fields;
   return {
     intro: r.lead,
+    ...(meta.campaignRegistrationId ? { hidden: { campaignId: meta.campaignRegistrationId } } : {}),
     fields: [
       { name: 'fio', label: t.fio, kind: 'text', required: true, wide: true, autoComplete: 'off' },
       { name: 'phone', label: t.phone, kind: 'text', required: true, inputMode: 'tel', autoComplete: 'off' },

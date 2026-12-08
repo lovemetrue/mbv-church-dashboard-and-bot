@@ -14,6 +14,7 @@ export interface SenderDeps {
   batchSize?: number;
   logger?: Logger;
   sleep?: Sleep;
+  legacyCampaignEnabled?: () => Promise<boolean>;
 }
 
 export interface BroadcastResult {
@@ -45,10 +46,12 @@ export class BroadcastSender {
   }
 
   /** Досылает все незавершённые рассылки: вызывается при старте процесса. */
-  async resumeUnfinished(): Promise<BroadcastResult[]> {
+  async resumeUnfinished(resumeCampaign = true): Promise<BroadcastResult[]> {
     const keys = await this.deps.deliveries.unfinishedKeys();
     const results: BroadcastResult[] = [];
-    for (const key of keys) results.push(await this.run(key));
+    for (const key of keys) {
+      if (resumeCampaign || !key.startsWith('day:')) results.push(await this.run(key));
+    }
     return results;
   }
 
@@ -60,7 +63,7 @@ export class BroadcastSender {
     /** Чаты, к которым в этом прогоне возвращаться бесполезно: платформа отключена. */
     const skipped = new Set<number>();
 
-    for (;;) {
+    campaign: for (;;) {
       const batch = await this.deps.deliveries.nextPending(key, this.batchSize);
       const todo = batch.filter((d) => !skipped.has(d.id));
       if (todo.length === 0) break;
@@ -73,6 +76,7 @@ export class BroadcastSender {
           skipped.add(delivery.id);
           continue;
         }
+        if (key.startsWith('day:') && this.deps.legacyCampaignEnabled && !await this.deps.legacyCampaignEnabled()) break campaign;
         await this.deliverOne(delivery, platform, message, result);
       }
     }

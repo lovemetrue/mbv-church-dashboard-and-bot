@@ -13,7 +13,7 @@ export function Tabs() {
   const nav = useAppNav();
   const requests = useRequests();
   const me = useMe();
-  const tabs = visibleTabs(me.data?.role);
+  const tabs = visibleTabs(me.data?.role, me.data?.events?.calendar);
   const refs = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
   const open = requests.data ? openCount(requests.data.counters) : null;
 

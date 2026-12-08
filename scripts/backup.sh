@@ -1,5 +1,5 @@
 #!/bin/sh
-# Бэкап базы участников. Запускать из корня проекта.
+# Бэкап базы участников и оригиналов мероприятий. Запускать из корня проекта.
 # На сервере запускается systemd-таймером (см. deploy/systemd/), не cron.
 set -eu
 
@@ -21,8 +21,19 @@ FILE="$BACKUPS/church40-$STAMP.dump"
 docker compose exec -T db pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB" > "$FILE"
 echo "$(date '+%Y-%m-%d %H:%M') бэкап готов: $FILE ($(du -h "$FILE" | cut -f1))"
 
+# Оригиналы неизменяемы: архив сразу после снимка БД содержит файлы, на которые он ссылается.
+ASSETS="$BACKUPS/event-files-$STAMP.tar.gz"
+if docker compose exec -T home-groups tar -czf - -C /app/event-files . > "$ASSETS.tmp"; then
+  mv "$ASSETS.tmp" "$ASSETS"
+else
+  rm -f "$ASSETS.tmp"
+  echo 'Не удалось сохранить оригиналы мероприятий' >&2
+  exit 1
+fi
+
 # Чистим старые копии.
 find "$BACKUPS" -name 'church40-*.dump' -type f -mtime "+$KEEP_DAYS" -delete
+find "$BACKUPS" -name 'event-files-*.tar.gz' -type f -mtime "+$KEEP_DAYS" -delete
 
 # Восстановление:
 #   docker compose exec -T db pg_restore -U church -d church40 --clean --if-exists < backups/файл.dump

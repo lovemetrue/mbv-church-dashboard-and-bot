@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import type { MdgStatus, ProfilePatch } from '../../core/fsm.js';
 import type { PlatformName } from '../../core/platform.js';
 
@@ -16,6 +16,8 @@ export interface UserRow {
   /** Возрастная категория («25-40»), а не число: так спрашивает анкета. */
   age: string | null;
   companions: string | null;
+  schedule_raw?: string | null;
+  address_raw?: string | null;
   leader_name: string | null;
   consent_at: Date | null;
   registration_no: number | null;
@@ -155,7 +157,7 @@ const COLUMNS: Record<keyof ProfilePatch, string> = {
 };
 
 export class UsersRepo {
-  constructor(private readonly db: Pool) {}
+  constructor(private readonly db: Pool | PoolClient) {}
 
   /** Находит или создаёт пользователя. Chat id и username обновляем: они могут меняться. */
   async ensure(u: {
@@ -520,7 +522,16 @@ export class UsersRepo {
   /** Выгрузка для церкви: все, кому присвоен номер регистрации. */
   async exportRows(): Promise<UserRow[]> {
     const { rows } = await this.db.query<UserRow>(
-      `SELECT * FROM users WHERE registration_no IS NOT NULL ORDER BY registration_no`,
+      `SELECT u.*, coalesce(r.registration_no,u.registration_no) AS registration_no,
+         coalesce(r.registered_at,u.registered_at) AS registered_at,
+         CASE WHEN r.id IS NULL THEN u.kit_issued_at ELSE k.issued_at END AS kit_issued_at,
+         CASE WHEN r.id IS NULL THEN u.kit_issued_by ELSE k.issued_by END AS kit_issued_by,
+         (u.complete OR r.id IS NOT NULL) AS complete
+         FROM users u LEFT JOIN LATERAL (
+           SELECT r.* FROM event_registrations r JOIN event_programs p ON p.id = r.program_id
+           WHERE r.user_id = u.id AND p.deleted_at IS NULL ORDER BY r.registered_at DESC LIMIT 1
+         ) r ON true LEFT JOIN event_kit_issues k ON k.registration_id = r.id AND k.undone_at IS NULL
+         WHERE r.id IS NOT NULL OR u.registration_no IS NOT NULL ORDER BY coalesce(r.registration_no,u.registration_no)`,
     );
     return rows;
   }
@@ -528,11 +539,15 @@ export class UsersRepo {
   /** Список регистраций для дашборда: свежие сверху, чтобы только что заведённая была видна сразу. */
   async listRegistered(): Promise<RegisteredParticipant[]> {
     const { rows } = await this.db.query<RegisteredParticipant>(
-      `SELECT id, registration_no, full_name, phone, church, mdg_status, registered_at,
-              chat_id <> '' AS has_chat, kit_issued_at, age, location, address_raw AS address, schedule_raw AS schedule,
-              hobby, profession, family_status AS family, family_kind, admin_comment AS note, leader_name, preferred_contact, platform
-         FROM users
-        WHERE registration_no IS NOT NULL
+      `SELECT u.id, coalesce(r.registration_no, u.registration_no) AS registration_no, u.full_name, u.phone, u.church, u.mdg_status,
+              coalesce(r.registered_at, u.registered_at) AS registered_at, u.chat_id <> '' AS has_chat,
+              CASE WHEN r.id IS NULL THEN u.kit_issued_at ELSE k.issued_at END AS kit_issued_at,
+              u.age, u.location, u.address_raw AS address, u.schedule_raw AS schedule,
+              u.hobby, u.profession, u.family_status AS family, u.family_kind, u.admin_comment AS note, u.leader_name, u.preferred_contact, u.platform
+         FROM users u LEFT JOIN LATERAL (SELECT r.* FROM event_registrations r JOIN event_programs p ON p.id = r.program_id
+           WHERE u.id = r.user_id AND p.deleted_at IS NULL ORDER BY r.registered_at DESC LIMIT 1) r ON true
+         LEFT JOIN event_kit_issues k ON k.registration_id = r.id AND k.undone_at IS NULL
+        WHERE r.id IS NOT NULL OR u.registration_no IS NOT NULL
         ORDER BY registration_no DESC`,
     );
     return rows;

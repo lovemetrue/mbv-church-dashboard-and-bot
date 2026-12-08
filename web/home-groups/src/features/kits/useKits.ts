@@ -48,10 +48,11 @@ export function useSearchKits(): UseMutationResult<KitSearchOk, Error, string> {
 }
 
 /** Выдать или отменить выдачу. После — свежие счётчики, список выданных, кампания и справочник людей (там колонка «Набор»). */
-export function useKitAction(action: 'issue' | 'undo'): UseMutationResult<KitIssueOk, Error, number> {
+export function useKitAction(action: 'issue' | 'undo'): UseMutationResult<KitIssueOk, Error, number | { userId: number; registrationNo: number }> {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (userId: number) => apiPost<KitIssueOk>(`kits/${action}`, { userId }),
+    mutationFn: (selection: number | { userId: number; registrationNo: number }) =>
+      apiPost<KitIssueOk>(`kits/${action}`, typeof selection === 'number' ? { userId: selection } : selection),
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: KITS_KEY }),

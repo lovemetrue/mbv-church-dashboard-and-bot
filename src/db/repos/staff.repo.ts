@@ -344,6 +344,16 @@ export class StaffRepo {
     return row ? { name: row.name, teamRole: row.team_role, teamKinds: row.team_kinds } : null;
   }
 
+  async isLinkedCatalyst(login: string): Promise<boolean> {
+    const { rowCount } = await this.db.query(
+      `SELECT 1 FROM staff s JOIN coordinators c ON (c.id = s.coordinator_id OR
+        (s.coordinator_id IS NULL AND (s.user_id = c.user_id OR s.person_id = c.person_id)))
+       JOIN coordinator_roles cr ON cr.coordinator_id = c.id JOIN team_roles t ON t.id = cr.role_id
+       WHERE lower(s.login) = lower($1) AND s.active AND c.archived_at IS NULL AND t.kind = 'catalyst' LIMIT 1`, [login],
+    );
+    return rowCount === 1;
+  }
+
   /** Команда из справочника (координаторы, распределители) и их учётные записи; без удалённых из справочника. */
   async team(): Promise<TeamAccountRow[]> {
     const { rows } = await this.db.query<TeamAccountRow>(

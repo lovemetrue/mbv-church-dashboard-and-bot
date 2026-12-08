@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { EventKits } from '../../home-groups/events/kits.js';
+import { managedCampaigns } from '../../home-groups/events/registrations.js';
 import { isAdmin } from '../../admin/access.js';
 import { MDG_SHORT, T } from '../texts.js';
 import { EXTRA_INVITE_TEXTS, createExtraInvites } from '../extraInvites.js';
@@ -319,6 +321,16 @@ export class AdminFlow {
 
   /** Выдача набора по QR-коду участника: payload диплинка уже разобран роутером. */
   async issueKit(registrationNo: number, ctx: UpdateCtx): Promise<void> {
+    const eventKits = new EventKits(this.deps.db);
+    const registration = await eventKits.find(registrationNo);
+    if (registration) {
+      const result = await eventKits.set(registrationNo, registration.id, ctx.platformUserId, true);
+      await this.deps.platforms.get(ctx.platform)?.sendMessage(ctx.chatId, {
+        text: result?.changed ? `Набор выдан. ${registration.campaign_title} (${registration.campaign_year}), №${registrationNo}.`
+          : `Выдача не изменена. ${registration.campaign_title} (${registration.campaign_year}), №${registrationNo}.`,
+      });
+      return;
+    }
     const user = await this.deps.users.findByRegistrationNo(registrationNo);
     if (!user) {
       await this.reply(ctx, `Регистрация №${registrationNo} не найдена.`);
@@ -571,6 +583,10 @@ export class AdminFlow {
     const content = await this.deps.campaign.getDay(day);
     if (!content) {
       await this.reply(ctx, `Материал дня ${day} не загружен, отправлять нечего.`);
+      return;
+    }
+    if (await managedCampaigns(this.deps.db)) {
+      await this.reply(ctx, 'Материалы кампании теперь отправляются из раздела «Мероприятия» портала.');
       return;
     }
     await this.runBroadcast(ctx, `day:${day}`, content.content, `Материал дня ${day}`, userId);

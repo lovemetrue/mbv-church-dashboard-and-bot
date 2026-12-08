@@ -1,11 +1,12 @@
 import type { TodayView } from '@contracts';
 import { useState } from 'react';
-import { useToday } from '../../shared/api/queries';
+import { useMe, useToday } from '../../shared/api/queries';
 import { ru } from '../../shared/i18n/ru';
 import { Collapsible, ErrorState, LoadingState } from '../../shared/ui';
 import { CellPanel } from './CellPanel';
 import { Matrix, type CellRef } from './Matrix';
 import { useMatrixPrefs } from './prefs';
+import { TeamRequests } from '../team/TeamScreen';
 import { GroupsMap } from '../reference/GroupsMap';
 import { HelpCallbackWidget, ReadyApprovedWidget, TotalWidget, UrgentWidget } from './Widgets';
 import styles from './Today.module.css';
@@ -25,6 +26,7 @@ export const MATRIX_OPEN_KEY = 'hg.today.matrixOpen';
  * (по умолчанию свёрнута: смотрят её реже, чем карту).
  */
 export function TodayContent({ data }: { data: TodayView; now?: Date }) {
+  const viewer = useMe().data;
   const [prefs, setPrefs] = useMatrixPrefs();
   const [selected, setSelected] = useState<CellRef | null>(null);
   const selectedCell = selected
@@ -39,6 +41,8 @@ export function TodayContent({ data }: { data: TodayView; now?: Date }) {
         <HelpCallbackWidget data={data} />
         <UrgentWidget data={data} />
       </div>
+
+      {viewer?.events?.calendar && viewer.role !== 'readonly' && <TeamRequests moved />}
 
       {/* Карта сразу под виджетами: где группы есть физически, смотрят чаще, чем таблицу. */}
       <GroupsMap autoShow />

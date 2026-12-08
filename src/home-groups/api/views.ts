@@ -798,6 +798,8 @@ export function buildViewsWithPlan(
     const finalBrief = bucket === 'done' && r.group_id !== null ? brief(r.group_id) : null;
     requestItems.push({
       id: r.id,
+      ...(r.event_program_deleted ? { eventProgramDeleted: true } : {}),
+      ...(r.replaced_by_request_id ? { replacedByRequestId: r.replaced_by_request_id } : {}),
       // Родственники человека заявки — из «Людей» ниже (миграция 071), когда собраны все люди.
       relatives: [],
       personKey: requestKey(r),
@@ -935,6 +937,8 @@ export function buildViewsWithPlan(
   };
   const otherItem = (r: DashboardRequest): OtherItem => ({
     id: r.id,
+    ...(r.event_program_deleted ? { eventProgramDeleted: true } : {}),
+    ...(r.replaced_by_request_id ? { replacedByRequestId: r.replaced_by_request_id } : {}),
     strange: strangeOfRequest(r),
     contactsHidden: false,
     type: r.type as OtherItem['type'],

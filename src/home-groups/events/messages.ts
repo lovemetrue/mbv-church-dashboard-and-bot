@@ -77,14 +77,30 @@ export const readEventMessage = async (db: MessageDb, id: string): Promise<Event
   return rows[0];
 };
 
-interface Options { enabled: boolean; email: boolean; max: boolean; mailLimit: number; storage?: string }
+interface Options { testTarget?: { message: string; person: string; address: string } | null; enabled: boolean; email: boolean; max: boolean; mailLimit: number; storage?: string }
 export function eventMessagingOptions(env: NodeJS.ProcessEnv, email: boolean, max: boolean): Options {
   const limit = Number(env.EVENT_EMAIL_MAX_BYTES);
-  return { enabled: env.EVENT_DELIVERY_ENABLED === '1', email, max,
+  let testTarget: Options['testTarget'];
+  if (env.EVENT_DELIVERY_TEST_TARGET !== undefined) {
+    testTarget = null; // Ошибочная настройка блокирует все отправки, а не снимает ограничение.
+    try {
+      const value = JSON.parse(env.EVENT_DELIVERY_TEST_TARGET);
+      if (typeof value.message === 'string' && /^[0-9a-f-]{36}$/.test(value.message) && PERSON_REF.test(value.person) && /^[0-9]+$/.test(value.address)) testTarget = value;
+    } catch { /* Закрытый режим при ошибке конфигурации. */ }
+  }
+  return { testTarget, enabled: env.EVENT_DELIVERY_ENABLED === '1', email, max,
     mailLimit: Number.isSafeInteger(limit) && limit > 0 ? limit : 0, storage: env.EVENT_FILES_DIR };
 }
 
 export async function assertSendable(db: MessageDb, message: EventMessage, options: Options) {
+  if (options.testTarget !== undefined) {
+    const target = options.testTarget;
+    const recipients = await resolveAudience(db, message);
+    if (!target || message.id !== target.message || message.channel !== 'max' || message.audience.scope !== 'manual'
+      || recipients.length !== 1 || recipients[0]?.personRef !== target.person || recipients[0]?.address !== target.address) {
+      throw new EventError(403, 'Тестовый режим: разрешено только выбранное сообщение одному проверенному получателю MAX.');
+    }
+  }
   if (!options.enabled) throw new EventError(503, 'Отправки мероприятий пока выключены.');
   if (message.channel === 'max' && !options.max) throw new EventError(503, 'MAX не настроен.');
   if (message.channel === 'email' && (!options.email || !options.mailLimit)) throw new EventError(503, 'Почта или лимит письма не настроены.');

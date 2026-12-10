@@ -371,3 +371,38 @@ describe('Подключение действующей кампании', () =>
     await expect(api(new URL('http://localhost/api/v1/events/campaigns/create'), 'POST', maximum, fields(), 'тест')).rejects.toMatchObject({ status: 409 });
   });
 });
+
+
+describe('Ограниченный тест рассылки', () => {
+  test('очередь отправляет только закреплённое сообщение и адрес, остальные остаются нетронутыми', async () => {
+    const event = await new EventCalendar(db).save(null, { title: 'Тест', date: moscowDate() });
+    const one = await seedUser(db, { id: '99001', platform: 'max' });
+    const two = await seedUser(db, { id: '99002', platform: 'max' });
+    const service = new EventMessages(db, options);
+    const create = (person: number) => service.save(event.id, null, { title: 'Тест', channel: 'max', content: { text: 'Тест' }, audience: { scope: 'manual', roles: ['participants'], include: ['u' + person] } });
+    const allowed = await create(one);
+    const other = await create(two);
+    await service.schedule(other.id, { version: other.version, confirm: true }, true);
+    const unrestricted = new EventWorker(db, async () => ({ state: 'accepted', id: 'fake' }), options, logger);
+    await unrestricted.materialize();
+    const restricted = { ...options, testTarget: { message: allowed.id, person: 'u' + one, address: '99001' } };
+    const api = new EventMessages(db, restricted);
+    expect((await api.preview(allowed.id)).recipients).toMatchObject([{ personRef: 'u' + one, address: '99001' }]);
+    expect((await api.preview(allowed.id)).total).toBe(1);
+    expect((await api.preview(other.id)).error).toContain('Тестовый режим');
+    const broadened = await service.save(event.id, allowed.id, { ...allowed, version: allowed.version, audience: { ...allowed.audience, include: ['u' + one, 'u' + two] } });
+    await expect(api.schedule(allowed.id, { version: broadened.version, confirm: true }, true)).rejects.toMatchObject({ status: 403 });
+    const restored = await service.save(event.id, allowed.id, { ...allowed, version: broadened.version });
+    allowed.version = restored.version;
+    await api.schedule(allowed.id, { version: allowed.version, confirm: true }, true);
+    const calls: string[] = [];
+    const worker = new EventWorker(db, async (job) => { calls.push(job.address); return { state: 'accepted', id: 'fake' }; }, restricted, logger);
+    await worker.tick();
+    await worker.tick();
+    expect(calls).toEqual(['99001']);
+    expect((await service.list({ event: event.id })).find(m => m.id === other.id)?.pending).toBe(1);
+    const invalid = eventMessagingOptions({ EVENT_DELIVERY_ENABLED: '1', EVENT_DELIVERY_TEST_TARGET: '' }, false, true);
+    expect(invalid.testTarget).toBeNull();
+    expect(await new EventWorker(db, async () => { throw new Error('Не должен вызываться'); }, invalid, logger).claim()).toBeNull();
+  });
+});

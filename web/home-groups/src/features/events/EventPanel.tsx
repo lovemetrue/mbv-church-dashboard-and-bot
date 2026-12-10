@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Me } from '@contracts';
+import { Drawer } from '../../shared/ui';
 import { API_BASE } from '../../shared/api/base';
 import { apiPost } from '../../shared/api/client';
 import type { CalendarEvent } from '../../../../../src/home-groups/events/contracts';
 import type { EventFile } from '../../../../../src/home-groups/events/contracts';
 import { EventMessagesPanel } from './Messages';
-import { useEventsQuery } from './EventsScreen';
+import { useEventsQuery } from './queries';
 import styles from './Events.module.css';
 
 type Rights = NonNullable<Me['events']>;
@@ -32,7 +33,7 @@ export function EventPanel({ event, date, programId, rights, close, saved }: {
   const write = rights.write && !event?.archived;
   const refresh = () => cache.invalidateQueries({ queryKey: ['events'] });
   const title = event?.title || (event?.day ? `День ${event.day} · Материалы готовятся` : 'Новое событие');
-  useEffect(() => { titleRef.current?.focus(); }, []);
+  useEffect(() => { titleRef.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => {
     if (!dirty) return;
     const warn = (change: BeforeUnloadEvent) => { change.preventDefault(); };
@@ -85,15 +86,13 @@ export function EventPanel({ event, date, programId, rights, close, saved }: {
     setDirty(true);
   }
   const fileUrl = (file: EventFile) => API_BASE + 'events/' + path + '/files/' + file.id;
-  return <section className={styles.event} aria-labelledby="event-title" onPaste={(e) => {
+  const requestClose = () => { if (!dirty || window.confirm('Закрыть форму с несохранёнными изменениями?')) close(); };
+  return <Drawer label="Событие календаря" title={title} subtitle={event?.archived ? 'Архив · только просмотр' : 'Материалы для служителей'} onClose={requestClose}><section className={styles.eventEditor} aria-labelledby="event-title" onPaste={(e) => {
     if (!write || !event || busy) return;
     const file = [...e.clipboardData.files].find((item) => item.type.startsWith('image/'));
     if (file) { e.preventDefault(); void upload(file); }
   }}>
-    <header className={styles.toolbar}>
-      <h3 ref={titleRef} id="event-title" tabIndex={-1}>{title}</h3>
-      <button type="button" onClick={() => { if (!dirty || window.confirm('Закрыть форму с несохранёнными изменениями?')) close(); }}>Закрыть</button>
-    </header>
+    <h3 ref={titleRef} id="event-title" tabIndex={-1} className="visually-hidden">{title}</h3>
     {editing ? <form className={styles.form} onSubmit={(e) => void complete(e)}>
       <label>Тема<input required={!event?.day} value={draft.title} maxLength={160} onChange={(e) => field('title', e.target.value)} /></label>
       <label>Описание<textarea value={draft.description} maxLength={12000} onChange={(e) => field('description', e.target.value)} /></label>
@@ -108,13 +107,13 @@ export function EventPanel({ event, date, programId, rights, close, saved }: {
         <label>Начало<input required type="time" value={draft.startsAt} onChange={(e) => field('startsAt', e.target.value)} /></label>
         <label>Окончание<input type="time" value={draft.endsAt} onChange={(e) => field('endsAt', e.target.value)} /></label>
       </div>}
-      <button type="submit" disabled={busy}>Сохранить</button>
+      <div className={styles.toolbar}><button type="submit" disabled={busy}>Сохранить</button>{event && <button type="button" onClick={() => { if (!dirty || window.confirm('Отменить изменения?')) { setEditing(false); setDirty(false); } }}>Отмена</button>}</div>
     </form> : event && <>
       <p>{event.date} · {event.startsAt ? event.startsAt + (event.endsAt ? '–' + event.endsAt : '') : 'Весь день'}{event.location ? ' · ' + event.location : ''}</p>
       {event.description && <p className={styles.text}>{event.description}</p>}
       {event.linkUrl && <a href={event.linkUrl} target="_blank" rel="noreferrer">{event.linkLabel || event.linkUrl}</a>}
       {write && <div className={styles.toolbar}>
-        <button type="button" onClick={() => setEditing(true)}>Редактировать</button>
+        <button type="button" onClick={() => { setDraft({ title: event.title, description: event.description, location: event.location, linkUrl: event.linkUrl, linkLabel: event.linkLabel, date: event.date, startsAt: event.startsAt ?? '', endsAt: event.endsAt ?? '' }); setTimed(Boolean(event.startsAt)); setEditing(true); }}>Редактировать</button>
         <button type="button" onClick={() => void remove()}>Удалить событие</button>
       </div>}
     </>}
@@ -141,5 +140,5 @@ export function EventPanel({ event, date, programId, rights, close, saved }: {
     </section>}
     {event && rights.campaign && <EventMessagesPanel event={event} write={write} files={files.data ?? []} />}
     {error && <p role="alert">{error}</p>}
-  </section>;
+  </section></Drawer>;
 }

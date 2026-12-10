@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { API_BASE } from '../../shared/api/base';
+import { LoadingState } from '../../shared/ui';
 import { apiPost } from '../../shared/api/client';
 import type { CalendarEvent } from '../../../../../src/home-groups/events/contracts';
 import type { EventAudience, EventChannel, EventMessage, EventRecipient, MessageContent } from '../../../../../src/home-groups/events/message-contracts';
 import type { EventTemplate } from '../../../../../src/home-groups/events/message-contracts';
 import type { EventFile } from '../../../../../src/home-groups/events/contracts';
-import { useEventsQuery } from './EventsScreen';
+import { useEventsQuery } from './queries';
 import styles from './Events.module.css';
 
 const names: Record<string, string> = {
@@ -76,11 +77,13 @@ export function MessageList({ program, write }: { program?: string; write: boole
     } catch (reason) { setResult(reason instanceof Error ? reason.message : String(reason)); }
   };
   return <section className={styles.panel}>
-    <h3>Рассылки</h3>
-    <label>Статус<select value={filter} onChange={(e) => { setFilter(e.target.value); setOffset(0); setBatch({}); }}>
+    <h2>Рассылки</h2><p className={styles.muted}>Сообщения выбранной кампании. Время отправки — московское.</p>
+    <label className={styles.statusFilter}>Статус<select value={filter} onChange={(e) => { setFilter(e.target.value); setOffset(0); setBatch({}); }}>
       <option value="">Все</option><option value="draft">Черновики</option><option value="scheduled">Запланировано</option><option value="errors">Ошибки</option>
     </select></label>
     {query.isError && <p role="alert">Не удалось загрузить рассылки. <button onClick={() => void query.refetch()}>Повторить</button></p>}
+    {query.isPending && <LoadingState />}
+    {!query.isPending && !query.isError && query.data?.length === 0 && <div className={styles.empty}><h3>{filter ? 'Нет сообщений с таким статусом' : 'Рассылок пока нет'}</h3><p>{filter ? 'Выберите другой статус или покажите все сообщения.' : 'Откройте событие в календаре, чтобы подготовить сообщение ведущим, участникам или другим получателям.'}</p></div>}
     <ul className={styles.list}>{query.data?.map((row) => <li key={row.id}>
       {write && row.state === 'draft' && <input aria-label={'Выбрать ' + row.title} type="checkbox" checked={row.id in batch}
         onChange={(e) => { const next = { ...batch }; if (e.target.checked) next[row.id] = local(row.scheduledAt); else delete next[row.id]; setBatch(next); }} />}

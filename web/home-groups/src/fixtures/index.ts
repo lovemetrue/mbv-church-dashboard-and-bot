@@ -1,3 +1,4 @@
+import { eventsFixture } from './events';
 import type { GroupFitView, TeamRoleKind } from '@contracts';
 import { fillDemoGenderWithAi, setDemoGender } from './gender';
 import { DEMO_TEAM_ROLES } from './raw';
@@ -48,6 +49,7 @@ function demoPerson(): { login: string; name: string; teamRole: string | null; t
 
 /** Ответ «сервера» в режиме фикстур. Путь — как в apiGet: «today», «requests»… */
 export function fixtureResponse(path: string): unknown {
+  if (path.startsWith('events/')) return eventsFixture(path);
   const draft = /^requests\/(\d+)\/group-draft$/.exec(path.replace(/^\/+/, '').replace(/\/+$/, ''));
   if (draft) return demoGroupDraft(Number(draft[1]));
   const fit = /^requests\/(\d+)\/fit$/.exec(path.replace(/^\/+/, '').replace(/\/+$/, ''));
@@ -61,7 +63,7 @@ export function fixtureResponse(path: string): unknown {
       if (person) return { role: 'admin', person, assistant: { available: true, enabled: true, chat: true } };
       // В демо вход полный, иначе вкладки «Настройки» не видно.
       // Кнопка «Помощник» в демо видна: ключ задан, помощник включён, база готова.
-      return { role: 'super', assistant: { available: true, enabled: true, chat: true } };
+      return { role: 'super', ...(globalThis.localStorage?.getItem('hg.demo.events') === '1' ? { events: { calendar: true, campaign: true, write: true } } : {}), assistant: { available: true, enabled: true, chat: true } };
     }
     case 'form-meta':
       return buildFormMeta();

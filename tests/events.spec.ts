@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import { createEventsApi } from '../src/home-groups/events/api.js';
 import { EventCalendar } from '../src/home-groups/events/calendar.js';
 import { addEventDays, eventRights, moscowDate } from '../src/home-groups/events/contracts.js';
-import { importLegacyCampaign } from '../src/home-groups/events/legacy.js';
+import { connectCurrentLegacy, currentLegacyPreview, importLegacyCampaign } from '../src/home-groups/events/legacy.js';
 import { EventTemplates } from '../src/home-groups/events/templates.js';
 import { RequestsRepo } from '../src/db/repos/requests.repo.js';
 import { linkEventIdentity } from '../src/home-groups/events/identity.js';
@@ -334,5 +334,40 @@ describe('Мероприятия', () => {
     expect(await programs.openRegistration(new Date('2027-03-05T20:59:59Z'))).toMatchObject({ id: program.id, started: true });
     expect(await programs.openRegistration(new Date('2027-03-05T21:00:00Z'))).toBeNull();
     expect(addEventDays(program.startDate, 39)).toBe(program.endDate);
+  });
+});
+
+
+describe('Подключение действующей кампании', () => {
+  const schedule = { startDate: '2026-11-01', totalDays: 40, broadcastTime: '09:00', timezone: 'Europe/Moscow' };
+  async function legacyUser() {
+    const user = await seedUser(db, { id: '765', platform: 'max' });
+    await db.query("UPDATE users SET registration_no=42, registered_at='2026-10-06', kit_issued_at='2026-10-20' WHERE id=$1", [user]);
+    await db.query("INSERT INTO campaign_days(day,content) VALUES (1,'Материал участникам')");
+    return user;
+  }
+  test('сохраняет текущую кампанию, номера и наборы, создаёт календарь без отправок и выдерживает повтор', async () => {
+    await legacyUser();
+    const preview = await currentLegacyPreview(db, schedule, '40 дней молитвы');
+    const body = { key: randomUUID(), confirm: true, fields: preview.fields, fingerprint: preview.fingerprint };
+    const result = await connectCurrentLegacy(db, schedule, body);
+    expect(await new EventPrograms(db).get(result.id)).toMatchObject({ archived: false, registered: 1, kitsIssued: 1 });
+    expect((await db.query('SELECT * FROM calendar_events')).rowCount).toBe(40);
+    expect((await db.query('SELECT registration_no FROM event_registrations')).rows[0].registration_no).toBe(42);
+    expect((await db.query("SELECT * FROM event_messages WHERE state='scheduled'")).rowCount).toBe(0);
+    expect(await connectCurrentLegacy(db, schedule, body)).toEqual(result);
+  });
+  test('изменившаяся выдача после сверки не переносится по устаревшему подтверждению', async () => {
+    const user = await legacyUser();
+    const preview = await currentLegacyPreview(db, schedule, 'Кампания');
+    await db.query('UPDATE users SET kit_issued_at=NULL WHERE id=$1', [user]);
+    await expect(connectCurrentLegacy(db, schedule, { key: randomUUID(), confirm: true, fields: preview.fields, fingerprint: preview.fingerprint })).rejects.toMatchObject({ status: 409 });
+    expect((await db.query('SELECT * FROM event_programs')).rowCount).toBe(0);
+  });
+  test('катализатор не может подключить кампанию, создание новой не обходит сохранение прежней', async () => {
+    await legacyUser();
+    const api = createEventsApi(db, options, { schedule, title: 'Кампания' });
+    await expect(api(new URL('http://localhost/api/v1/events/campaigns/legacy/connect'), 'POST', catalyst, {}, 'тест')).rejects.toMatchObject({ status: 403 });
+    await expect(api(new URL('http://localhost/api/v1/events/campaigns/create'), 'POST', maximum, fields(), 'тест')).rejects.toMatchObject({ status: 409 });
   });
 });

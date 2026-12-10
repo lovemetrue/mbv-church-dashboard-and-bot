@@ -1,3 +1,5 @@
+import type { ScheduleOptions } from '../../broadcast/schedule.js';
+import { currentLegacyPreview, connectCurrentLegacy } from './legacy.js';
 import type { Pool } from 'pg';
 import type { IncomingMessage } from 'node:http';
 import { logger } from '../../logger.js';
@@ -12,7 +14,7 @@ import { EventError, EventPrograms } from './programs.js';
 
 type Rights = ReturnType<typeof eventRights>;
 
-export function createEventsApi(db: Pool, options: ReturnType<typeof eventMessagingOptions> = eventMessagingOptions({}, false, false)) {
+export function createEventsApi(db: Pool, options: ReturnType<typeof eventMessagingOptions> = eventMessagingOptions({}, false, false), legacy?: { schedule: ScheduleOptions; title: string }) {
   const files = new EventFiles(db, options.storage);
   const messages = new EventMessages(db, options);
   const templates = new EventTemplates(db);
@@ -93,6 +95,14 @@ export function createEventsApi(db: Pool, options: ReturnType<typeof eventMessag
       if (!read && action === 'save') return calendar.save(key, body);
       if (!read && action === 'delete') return calendar.remove(key, body);
     }
+    if (scope === 'campaigns' && id === 'legacy' && action) {
+      if (!rights.write || !legacy) throw new EventError(403, 'Перенос доступен администратору при настроенном расписании.');
+      if (action === 'preview' && read) return currentLegacyPreview(db, legacy.schedule, legacy.title);
+      if (action === 'connect' && !read) {
+        const linked = await connectCurrentLegacy(db, legacy.schedule, body);
+        return programs.get(linked.id);
+      }
+    }
     if (scope === 'campaigns' && !action) {
       if (!id && read) {
         const offset = Number(url.searchParams.get('offset') ?? 0);
@@ -101,7 +111,13 @@ export function createEventsApi(db: Pool, options: ReturnType<typeof eventMessag
       }
       if (id === 'legacy' && read) return { current: !await managedCampaigns(db) };
       if (id === 'preview' && read && rights.write) return programs.preview();
-      if (id === 'create' && !read) return programs.create(body);
+      if (id === 'create' && !read) {
+        if (!await managedCampaigns(db)) {
+          const existing = await db.query('SELECT 1 FROM users WHERE registration_no IS NOT NULL AND registered_at IS NOT NULL LIMIT 1');
+          if (existing.rowCount) throw new EventError(409, 'Сначала подключите действующую кампанию: её регистрации и выдачи должны сохраниться в архиве.');
+        }
+        return programs.create(body);
+      }
       if (id && read && id !== 'preview') return programs.get(eventId(id));
     }
     if (scope === 'campaigns' && id && action === 'breakdown' && read) return programs.breakdown(eventId(id));

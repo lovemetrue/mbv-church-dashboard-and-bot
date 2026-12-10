@@ -38,7 +38,7 @@ const READONLY_HIDDEN_TABS: readonly TabId[] = ['settings', 'team'];
  * Это только удобство: настоящая защита — 403 от сервера на всех адресах `settings/…`.
  */
 export function visibleTabs(role: Role | undefined, calendar = false): readonly TabId[] {
-  return TAB_IDS.filter((tab) => (tab !== 'events' || calendar)
+  return TAB_IDS.filter((tab) => (tab !== 'events' || calendar) && (tab !== 'team' || !calendar)
     && (role === 'super' || !SUPER_ONLY_TABS.includes(tab))
     && (role !== 'readonly' || !READONLY_HIDDEN_TABS.includes(tab)));
 }

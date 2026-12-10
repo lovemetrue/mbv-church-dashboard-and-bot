@@ -30,6 +30,11 @@ export class DeliveriesRepo {
     const client = await this.db.connect();
     try {
       await client.query('BEGIN');
+      if (key.startsWith('day:')) {
+        await client.query("SELECT pg_advisory_xact_lock_shared(hashtext('event_program_create'))");
+        const managed = await client.query("SELECT 1 FROM event_programs WHERE kind = 'campaign' LIMIT 1");
+        if (managed.rowCount) { await client.query('COMMIT'); return { created: false, queued: 0 }; }
+      }
       const inserted = await client.query('INSERT INTO broadcasts (key, body) VALUES ($1, $2) ON CONFLICT DO NOTHING', [
         key,
         body,

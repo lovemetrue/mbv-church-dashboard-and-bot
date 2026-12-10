@@ -390,6 +390,10 @@ describe('Ограниченный тест рассылки', () => {
     expect((await api.preview(allowed.id)).recipients).toMatchObject([{ personRef: 'u' + one, address: '99001' }]);
     expect((await api.preview(allowed.id)).total).toBe(1);
     expect((await api.preview(other.id)).error).toContain('Тестовый режим');
+    const broadened = await service.save(event.id, allowed.id, { ...allowed, version: allowed.version, audience: { ...allowed.audience, include: ['u' + one, 'u' + two] } });
+    await expect(api.schedule(allowed.id, { version: broadened.version, confirm: true }, true)).rejects.toMatchObject({ status: 403 });
+    const restored = await service.save(event.id, allowed.id, { ...allowed, version: broadened.version });
+    allowed.version = restored.version;
     await api.schedule(allowed.id, { version: allowed.version, confirm: true }, true);
     const calls: string[] = [];
     const worker = new EventWorker(db, async (job) => { calls.push(job.address); return { state: 'accepted', id: 'fake' }; }, restricted, logger);

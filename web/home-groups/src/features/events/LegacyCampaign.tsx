@@ -1,3 +1,4 @@
+import { requestId } from '../../shared/uuid';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Me } from '@contracts';
@@ -13,7 +14,7 @@ export function LegacyCampaign({ rights, complete }: { rights: NonNullable<Me['e
   const query = useCampaign();
   const [connecting, setConnecting] = useState(false);
   const preview = useEventsQuery<Preview>('campaigns/legacy/preview', connecting && rights.write);
-  const [key] = useState(() => crypto.randomUUID());
+  const [key] = useState(() => requestId());
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

@@ -51,6 +51,16 @@ describe('Мероприятия: согласованный рабочий эк
     expect(within(dialog).getByLabelText('Открытие записи')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Закрытие записи')).toBeInTheDocument();
   });
+  test('после новой кампании настройки не требуют архивировать текущую', async () => {
+    start(); const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /Новая кампания/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Новая кампания' });
+    expect(await within(dialog).findByText('Подтверждаю архивирование')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Отмена' }));
+    await user.click(within(screen.getByRole('navigation', { name: 'Разделы кампании' })).getByRole('button', { name: 'Настройки' }));
+    expect(await screen.findByRole('button', { name: 'Проверить изменения' })).toBeEnabled();
+    expect(screen.queryByText('Подтверждаю архивирование')).not.toBeInTheDocument();
+  });
   test('катализатор видит кампанию и рассылки, но не настройки и редактор', async () => {
     start(undefined, false); const user = userEvent.setup();
     const side = await screen.findByRole('navigation', { name: 'Разделы кампании' });

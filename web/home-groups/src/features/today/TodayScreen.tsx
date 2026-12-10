@@ -6,6 +6,7 @@ import { Collapsible, ErrorState, LoadingState } from '../../shared/ui';
 import { CellPanel } from './CellPanel';
 import { Matrix, type CellRef } from './Matrix';
 import { useMatrixPrefs } from './prefs';
+import { ExportSection } from '../team/ExportSection';
 import { TeamRequests } from '../team/TeamScreen';
 import { GroupsMap } from '../reference/GroupsMap';
 import { HelpCallbackWidget, ReadyApprovedWidget, TotalWidget, UrgentWidget } from './Widgets';
@@ -51,6 +52,7 @@ export function TodayContent({ data }: { data: TodayView; now?: Date }) {
         <Matrix data={data} prefs={prefs} onPrefs={setPrefs} selected={selected} onOpen={setSelected} />
       </Collapsible>
 
+      {viewer?.role === 'super' && <Collapsible title="Выгрузка данных" storageKey="hg.today.exports"><ExportSection /></Collapsible>}
       {selected && selectedCell && (
         <CellPanel
           district={selected.district}

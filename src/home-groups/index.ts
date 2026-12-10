@@ -109,7 +109,7 @@ async function main(): Promise<void> {
     registrar,
     manager,
     campaign,
-    events: createEventsApi(db, eventMessagingOptions(process.env, mailerFromEnv(process.env).configured, bots.deps.platforms.has('max'))),
+    events: createEventsApi(db, eventMessagingOptions(process.env, mailerFromEnv(process.env).configured, bots.deps.platforms.has('max')), { schedule: bots.deps.schedule, title: env('CAMPAIGN_TITLE', '40 дней молитвы') }),
     isLinkedCatalyst: (login) => staffRepo.isLinkedCatalyst(login),
     botSettings,
     assistant,

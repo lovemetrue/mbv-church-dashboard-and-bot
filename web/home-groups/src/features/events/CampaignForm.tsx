@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { apiPost } from '../../shared/api/client';
 import { addEventDays, isEventDate, moscowDate, type CampaignFields, type CampaignPreview, type CampaignSummary } from '../../../../../src/home-groups/events/contracts';
-import { useEventsQuery } from './EventsScreen';
+import { useEventsQuery } from './queries';
 import styles from './Events.module.css';
 
 interface ChangePreview {

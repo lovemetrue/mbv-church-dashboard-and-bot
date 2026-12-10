@@ -60,8 +60,12 @@ function HiddenTabGuard() {
   const me = useMe();
   const hidden = me.data !== undefined && !visibleTabs(me.data.role, me.data.events?.calendar).includes(nav.tab) && nav.tab !== 'settings';
   useEffect(() => {
-    if (hidden) nav.goTab('today', { replace: true });
-  }, [hidden, nav.goTab]);
+    if (hidden) {
+      if (nav.tab === 'team' && me.data?.events?.campaign && nav.section === 'campaign') {
+        nav.update({ tab: 'events', eventSection: 'campaign', sec: null }, { replace: true });
+      } else nav.goTab('today', { replace: true });
+    }
+  }, [hidden, nav.goTab, nav.update, nav.tab, nav.section, me.data?.events?.campaign]);
   return null;
 }
 

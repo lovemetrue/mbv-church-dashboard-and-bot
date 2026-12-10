@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { apiPost } from '../../shared/api/client';
 import type { CampaignSummary } from '../../../../../src/home-groups/events/contracts';
 import type { EventTemplate } from '../../../../../src/home-groups/events/message-contracts';
-import { useEventsQuery } from './EventsScreen';
+import { useEventsQuery } from './queries';
 import styles from './Events.module.css';
 
 export function CampaignTemplates({ row }: { row: CampaignSummary }) {

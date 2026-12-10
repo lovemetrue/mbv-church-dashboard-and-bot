@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto';
+import type { ScheduleOptions } from '../../broadcast/schedule.js';
+import { addEventDays, type CampaignFields } from './contracts.js';
 import type { Pool } from 'pg';
 import { campaignFields, EventError, eventTransaction, record } from './programs.js';
 import { eventId } from './calendar.js';
@@ -19,6 +22,18 @@ export async function importLegacyCampaign(db: Pool, body: unknown, apply: boole
   if (days.some((day) => day > fields.durationDays)) throw new EventError(400, 'Материал лежит за пределами программы.');
   return eventTransaction(db, async (client) => {
     await client.query("SELECT pg_advisory_xact_lock(hashtext('event_program_create'))");
+    if (b.current === true && apply) {
+      // Сверка и перенос не должны разойтись с последней регистрацией или выдачей.
+      await client.query('LOCK TABLE users, requests, campaign_days, broadcasts, deliveries IN SHARE ROW EXCLUSIVE MODE');
+      const existing = await client.query('SELECT id FROM event_programs WHERE id = $1', [id]);
+      if (!existing.rowCount) {
+        const snapshot = await legacySnapshot(client);
+        if (snapshot.fingerprint !== b.fingerprint) throw new EventError(409, 'Данные изменились. Обновите сверку перед переносом.');
+        if (snapshot.pending > 0) throw new EventError(409, 'Дождитесь завершения прежних рассылок перед переносом.');
+        const occupied = await client.query("SELECT 1 FROM event_programs WHERE kind = 'campaign'");
+        if (occupied.rowCount) throw new EventError(409, 'Кампании уже перенесены. Обновите страницу.');
+      }
+    }
     const { rows } = await client.query<{ users: number; requests: number; days: number; orphanedDeliveries: number; unmatchedUsers: number; unmatchedRequests: number; unmatchedDays: number; unmatchedBroadcasts: number }>(
       `SELECT (SELECT count(*)::int FROM users WHERE id = ANY($1::bigint[]) AND registration_no IS NOT NULL AND registered_at IS NOT NULL) AS users,
         (SELECT count(*)::int FROM requests WHERE id = ANY($2::bigint[]) AND user_id = ANY($1::bigint[])) AS requests,
@@ -35,7 +50,7 @@ export async function importLegacyCampaign(db: Pool, body: unknown, apply: boole
       if (apply) throw new EventError(409, 'Часть записей не совпала с сопоставлением. Проверьте отчёт до переноса.');
       return { applied: false, conflicts: true, ...report };
     }
-    const manifest = JSON.stringify({ ...fields, users, requests, days });
+    const manifest = JSON.stringify({ ...fields, users, requests, days, ...(b.current === true ? { current: true, fingerprint: b.fingerprint } : {}) });
     if (!apply) return { applied: false, conflicts: false, ...report };
     const previous = await client.query<{ same: boolean }>(
       'SELECT creation_payload = $2::jsonb AS same FROM event_programs WHERE id = $1 FOR UPDATE', [id, manifest],
@@ -52,8 +67,8 @@ export async function importLegacyCampaign(db: Pool, body: unknown, apply: boole
     if (collisions.rowCount) throw new EventError(409, 'Эти записи уже связаны с другой программой.');
     await client.query(
       `INSERT INTO event_programs (id,kind,title,description,start_date,duration_days,registration_open,registration_close,
-        archived_at,creation_key,creation_payload) VALUES ($1,'campaign',$2,$3,$4,$5,$6,$7,now(),$1,$8)`,
-      [id, fields.title, fields.description, fields.startDate, fields.durationDays, fields.registrationOpen, fields.registrationClose, manifest],
+        archived_at,creation_key,creation_payload) VALUES ($1,'campaign',$2,$3,$4,$5,$6,$7,CASE WHEN $9 THEN NULL ELSE now() END,$1,$8)`,
+      [id, fields.title, fields.description, fields.startDate, fields.durationDays, fields.registrationOpen, fields.registrationClose, manifest, b.current === true],
     );
     await client.query(
       `INSERT INTO calendar_events (program_id,event_date,day_index)
@@ -120,4 +135,52 @@ export async function importLegacyCampaign(db: Pool, body: unknown, apply: boole
     );
     return { applied: true, conflicts: false, ...report };
   });
+}
+
+
+/** Предварительная сверка содержит только агрегаты; ответы людей остаются на сервере. */
+async function legacySnapshot(db: Pick<Pool, 'query'>) {
+  const users = await db.query("SELECT * FROM users WHERE registration_no IS NOT NULL AND registered_at IS NOT NULL ORDER BY id");
+  const requests = await db.query('SELECT * FROM requests WHERE user_id = ANY($1::bigint[]) ORDER BY id', [users.rows.map((r) => r.id)]);
+  const days = await db.query('SELECT * FROM campaign_days ORDER BY day');
+  const deliveries = await db.query("SELECT d.* FROM deliveries d JOIN broadcasts b ON b.key=d.broadcast_key WHERE b.key LIKE 'day:%' ORDER BY d.id");
+  const broadcasts = await db.query("SELECT * FROM broadcasts WHERE key LIKE 'day:%' ORDER BY key");
+  const fingerprint = createHash('sha256').update(JSON.stringify([users.rows, requests.rows, days.rows, broadcasts.rows, deliveries.rows])).digest('hex');
+  return { users: users.rows.map((r) => Number(r.id)), requests: requests.rows.map((r) => Number(r.id)), days: days.rows.map((r) => Number(r.day)),
+    kits: users.rows.filter((r) => r.kit_issued_at).length,
+    firstRegistration: users.rows.length ? new Date(Math.min(...users.rows.map((r) => new Date(r.registered_at).getTime()))).toISOString().slice(0, 10) : null,
+    pending: deliveries.rows.filter((r) => r.status === 'pending').length,
+    sent: deliveries.rows.filter((r) => r.status === 'sent').length,
+    fingerprint };
+}
+
+export async function currentLegacyPreview(db: Pool, schedule: ScheduleOptions, title: string) {
+  const snapshot = await legacySnapshot(db);
+  const end = addEventDays(schedule.startDate, schedule.totalDays - 1);
+  const fields: CampaignFields = { title, description: '', startDate: schedule.startDate, durationDays: schedule.totalDays,
+    registrationOpen: snapshot.firstRegistration && snapshot.firstRegistration < end ? snapshot.firstRegistration : schedule.startDate, registrationClose: end };
+  return { fields, fingerprint: snapshot.fingerprint, registered: snapshot.users.length, kitsIssued: snapshot.kits,
+    requests: snapshot.requests.length, materials: snapshot.days.length, sent: snapshot.sent, pending: snapshot.pending };
+}
+
+export async function connectCurrentLegacy(db: Pool, schedule: ScheduleOptions, body: unknown) {
+  const b = record(body);
+  if (b.confirm !== true) throw new EventError(400, 'Подтвердите сверенные данные кампании.');
+  const fields = campaignFields(record(b.fields));
+  // Календарь восстанавливаем именно из действующего расписания, не из произвольной даты формы.
+  if (fields.startDate !== schedule.startDate || fields.durationDays !== schedule.totalDays) throw new EventError(409, 'Расписание изменилось. Обновите сверку.');
+  const prior = await db.query<{ creation_payload: Record<string, unknown> }>('SELECT creation_payload FROM event_programs WHERE id = $1', [eventId(b.key)]);
+  if (prior.rows[0]) {
+    const payload = prior.rows[0].creation_payload;
+    if (payload.current !== true || payload.fingerprint !== b.fingerprint || JSON.stringify(campaignFields(payload)) !== JSON.stringify(fields)) {
+      throw new EventError(409, 'Этот ключ уже использован для другого переноса.');
+    }
+    return { id: eventId(b.key) };
+  }
+  const snapshot = await legacySnapshot(db);
+  if (snapshot.fingerprint !== b.fingerprint) throw new EventError(409, 'Данные изменились. Обновите сверку.');
+  const id = eventId(b.key);
+  await importLegacyCampaign(db, { ...fields, id, users: snapshot.users, requests: snapshot.requests, days: snapshot.days,
+    current: true, fingerprint: b.fingerprint }, true);
+  return { id };
 }

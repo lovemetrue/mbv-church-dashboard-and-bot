@@ -1,3 +1,4 @@
+import { requestId } from '../../shared/uuid';
 import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { apiPost } from '../../shared/api/client';
@@ -16,7 +17,7 @@ interface ChangePreview {
 export function CampaignForm({ campaign, close, complete }: {
   campaign?: CampaignSummary; close: () => void; complete: (result: CampaignSummary) => void;
 }) {
-  const [key] = useState(() => crypto.randomUUID());
+  const [key] = useState(() => requestId());
   const [fields, setFields] = useState<CampaignFields>(campaign ?? {
     title: '', description: '', startDate: moscowDate(), durationDays: 40, registrationOpen: moscowDate(), registrationClose: '',
   });

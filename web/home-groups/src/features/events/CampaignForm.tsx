@@ -46,7 +46,7 @@ export function CampaignForm({ campaign, close, complete }: {
         setChange(await apiPost<ChangePreview>(`events/campaigns/${campaign.id}/change-preview`, payload));
         return;
       }
-      const previous = query.data?.current;
+      const previous = campaign ? undefined : query.data?.current;
       const result = campaign
         ? await apiPost<CampaignSummary>(`events/campaigns/${campaign.id}/change`, { ...payload, confirm: confirmed })
         : await apiPost<CampaignSummary>('events/campaigns/create', {
@@ -61,7 +61,7 @@ export function CampaignForm({ campaign, close, complete }: {
       if (!campaign) void query.refetch();
     } finally { setBusy(false); }
   };
-  const previous = query.data?.current;
+  const previous = campaign ? undefined : query.data?.current;
   return <form className={styles.form} onSubmit={(event) => void submit(event)}>
     <h3>{campaign ? 'Параметры кампании' : 'Новая кампания'}</h3>
     <label>Тема<input required maxLength={160} value={fields.title} onChange={(e) => update('title', e.target.value)} /></label>

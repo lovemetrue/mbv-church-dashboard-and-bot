@@ -1,0 +1,33 @@
+name: Проверка и включение теста одному получателю
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [audit, enable]
+        default: audit
+        description: Проверить очередь или включить ограниченный тест
+permissions:
+  contents: read
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+jobs:
+  test-mode:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_DEPLOY_KEY }}
+      - name: Проверить очередь и ограничить отправку
+        env:
+          SSH_PORT: ${{ secrets.SSH_HOST_PORT }}
+          SSH_TARGET: ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST_IP }}
+          DEPLOY_PATH: ${{ secrets.SSH_DEPLOY_PATH }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -p "$SSH_PORT" -H "${{ secrets.SSH_HOST_IP }}" >> ~/.ssh/known_hosts
+          case "$MODE" in audit|enable) ;; *) exit 1 ;; esac
+          ssh -o ConnectTimeout=20 -p "$SSH_PORT" "$SSH_TARGET" "cd '$DEPLOY_PATH' && sh scripts/enable-event-test.sh '$MODE'"

@@ -119,7 +119,7 @@ function MessageDetail({ event, message, write, files, preset, saved }: {
   const [relative, setRelative] = useState(false);
   const [offset, setOffset] = useState(0);
   const [clock, setClock] = useState('07:00');
-  const [previewing, setPreviewing] = useState(false);
+  const [previewing, setPreviewing] = useState(Boolean(message));
   const [journal, setJournal] = useState<number>();
   const cache = useQueryClient();
   const path = 'messages/' + message?.id;
@@ -228,6 +228,7 @@ function MessageDetail({ event, message, write, files, preset, saved }: {
       }}><option value="">Выберите шаблон</option>{library.data.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>}
       {message?.state === 'scheduled' && <p>Изменения применятся к отправке {local(message.scheduledAt).replace('T', ' ')} по Москве.</p>}
       <div className={styles.toolbar}>
+        <p className={styles.muted}>Сохраните черновик, чтобы проверить получателей и выбрать время отправки. Сохранение ничего не отправляет.</p>
         <button type="submit" disabled={busy}>Сохранить сообщение</button>
         {message && <button type="button" onClick={() => {
           setTitle(message.title); setChannel(message.channel); setContent(message.content); setAudience(message.audience); setEditing(false);
@@ -261,13 +262,13 @@ function MessageDetail({ event, message, write, files, preset, saved }: {
         <ul>{visible.recipients.map((person) => <li key={person.personRef}>{person.name} · {person.reason ?? 'Доступен'}
           {person.manuallyAdded && ' · добавлен вручную'}</li>)}</ul>
         {visible.error && <p role="status">{visible.error}</p>}
-        {editable && !visible.error && <div className={styles.toolbar}>
+        {editable && <div className={styles.toolbar}>
           <label className={styles.checkbox}><input type="checkbox" checked={relative} onChange={(e) => setRelative(e.target.checked)} /> Относительно даты события</label>
           {relative ? <><label>Смещение, дней<input type="number" min={-30} max={30} value={offset} onChange={(e) => setOffset(Number(e.target.value))} /></label>
             <label>Время (Москва)<input type="time" value={clock} onChange={(e) => setClock(e.target.value)} /></label></>
             : <label>Дата и время (Москва)<input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} /></label>}
-          <button disabled={busy || (relative ? !clock : !at)} onClick={() => void action('schedule')}>Запланировать</button>
-          <button disabled={busy} onClick={() => void action('send')}>Отправить сейчас</button>
+          <button disabled={busy || Boolean(visible.error) || visible.eligible === 0 || (relative ? !clock : !at)} onClick={() => void action('schedule')}>Запланировать</button>
+          <button disabled={busy || Boolean(visible.error) || visible.eligible === 0} onClick={() => void action('send')}>Отправить сейчас</button>
         </div>}
       </>}
     </div>}

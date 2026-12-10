@@ -56,13 +56,16 @@ export class EventWorker {
   }
 
   async materialize(): Promise<void> {
+    if (!this.options.enabled || this.options.testTarget === null) return;
     await eventTransaction(this.db, async (client) => {
       await client.query("SELECT pg_advisory_xact_lock(hashtext('event_materialize'))");
       const { rows } = await client.query<{ id: string; event: string }>(
         `SELECT m.id, m.event_id AS event FROM event_messages m JOIN calendar_events e ON e.id = m.event_id
          LEFT JOIN event_programs p ON p.id = e.program_id
          WHERE m.state = 'scheduled' AND m.scheduled_at <= now() AND e.deleted_at IS NULL
-           AND p.deleted_at IS NULL AND p.archived_at IS NULL ORDER BY m.scheduled_at, m.id LIMIT 1`,
+           AND p.deleted_at IS NULL AND p.archived_at IS NULL
+           AND ($1::uuid IS NULL OR m.id = $1) ORDER BY m.scheduled_at, m.id LIMIT 1`,
+        [this.options.testTarget?.message ?? null],
       );
       const next = rows[0];
       if (!next) return;
@@ -105,6 +108,7 @@ export class EventWorker {
   }
 
   async claim(): Promise<EventDelivery | null> {
+    if (!this.options.enabled || this.options.testTarget === null) return null;
     return eventTransaction(this.db, async (client) => {
       await client.query("SELECT pg_advisory_xact_lock(hashtext('event_claim'))");
       await client.query(`UPDATE event_delivery_parts SET state = 'unknown', lease_until = NULL, error_code = 'lease_expired'
@@ -118,10 +122,12 @@ export class EventWorker {
          LEFT JOIN event_channel_throttle t ON t.channel = m.channel AND t.address = a.address
          WHERE d.state = 'pending' AND d.next_attempt_at <= now() AND r.cancelled_at IS NULL
            AND e.deleted_at IS NULL AND p.deleted_at IS NULL AND p.archived_at IS NULL
+           AND ($1::uuid IS NULL OR (m.id = $1 AND a.person_ref = $2 AND a.address = $3 AND m.channel = 'max'))
            AND (t.next_allowed_at IS NULL OR t.next_allowed_at <= now())
            AND NOT EXISTS (SELECT 1 FROM event_delivery_parts first WHERE first.recipient_id = d.recipient_id
              AND first.position < d.position AND first.state IN ('pending', 'sending'))
          ORDER BY d.next_attempt_at, d.recipient_id, d.position LIMIT 1`,
+        [this.options.testTarget?.message ?? null, this.options.testTarget?.person ?? null, this.options.testTarget?.address ?? null],
       );
       const job = rows[0];
       if (!job) return null;

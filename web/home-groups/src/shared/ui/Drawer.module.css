@@ -104,6 +104,10 @@
 .body {
   min-width: 0;
 }
+.withFooter { overflow: hidden; }
+.withFooter > .head { flex-shrink: 0; }
+.withFooter > .body { overflow-y: auto; min-height: 0; flex: 1; overscroll-behavior: contain; }
+.footer { flex-shrink: 0; padding: 12px 18px; border-top: 1px solid var(--line); background: var(--surface); }
 .section {
   padding: 14px 18px;
   border-top: 1px solid var(--line-soft);

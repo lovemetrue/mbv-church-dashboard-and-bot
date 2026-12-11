@@ -26,6 +26,7 @@ interface DrawerProps {
    */
   beside?: boolean;
   children: ReactNode;
+  footer?: ReactNode;
 }
 
 /**
@@ -33,7 +34,7 @@ interface DrawerProps {
  * на другую строку карточка меняется. Esc закрывает; фокус уходит в панель при открытии и
  * возвращается туда, откуда пришёл.
  */
-export function Drawer({ label, title, subtitle, tools, toolsBelow = false, onClose, docked = false, beside = false, children }: DrawerProps) {
+export function Drawer({ label, title, subtitle, tools, toolsBelow = false, onClose, docked = false, beside = false, children, footer }: DrawerProps) {
   const ref = useRef<HTMLElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -66,7 +67,7 @@ export function Drawer({ label, title, subtitle, tools, toolsBelow = false, onCl
   return (
     <aside
       ref={ref}
-      className={`${styles.drawer} ${docked ? styles.docked : styles.overlay} ${beside ? styles.beside : ''}`}
+      className={`${styles.drawer} ${docked ? styles.docked : styles.overlay} ${beside ? styles.beside : ''} ${footer ? styles.withFooter : ''}`}
       role="dialog"
       aria-label={label}
       aria-modal="false"
@@ -86,6 +87,7 @@ export function Drawer({ label, title, subtitle, tools, toolsBelow = false, onCl
         </Button>
       </header>
       <div className={styles.body}>{children}</div>
+      {footer && <footer className={styles.footer}>{footer}</footer>}
     </aside>
   );
 }

@@ -119,6 +119,82 @@
 .eventEditor button[type="submit"] { color: var(--accent-ink); background: var(--accent); }
 .eventEditor :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .statusFilter { max-width: 15rem; }
+.editorSection { padding-block: 1.1rem; border-bottom: 1px solid var(--line); display: grid; gap: .85rem; }
+.editorSection h3, .editorSection h4, .messageCard h3, .messageCard h4, .messagesPanel h3 { margin: 0; }
+.editorSection p { margin: 0; }
+.sectionHeading, .messageHeading { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.sectionHeading small, .hint, .fileTile small, .messageRow small, .recipientList small { color: var(--muted); font-size: .8rem; line-height: 1.55; }
+.hint { margin: .4rem 0 .85rem; }
+.dateFields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; align-items: end; }
+.eventEditor .form { margin: 0; gap: 0; }
+.eventEditor .checkbox { min-height: 44px; align-items: center; }
+.eventEditor input:not([type="checkbox"]), .eventEditor textarea, .eventEditor select { width: 100%; box-sizing: border-box; }
+.eventEditor textarea { min-height: 7rem; }
+.eventEditor input:not([type="checkbox"]), .eventEditor select, .messageCard input:not([type="checkbox"]), .messageCard select { min-height: 44px; }
+.eventEditor [hidden] { display: none !important; }
+.messagesPanel { padding-block: 1.2rem; }
+.messageCard { container-type: inline-size; padding-block: 1rem; min-width: 0; }
+.messageHeading { margin-bottom: 1.5rem; align-items: start; }
+.messageHeading h3 { font-size: 1.35rem; overflow-wrap: anywhere; }
+.badge { display: inline-block; padding: .3rem .65rem; border-radius: 1rem; font-size: .75rem; background: var(--surface-2); color: var(--accent); line-height: 1.5; }
+.deliveryGrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+.deliveryGrid h4 { font-size: .95rem; margin-bottom: .8rem; }
+.messageContent, .deliverySettings { min-width: 0; }
+.editGrid { display: grid; gap: 1.5rem; grid-template-columns: minmax(0, 1fr); }
+.editSection { display: grid; align-content: start; gap: .8rem; min-width: 0; }
+.editSection input:not([type="checkbox"]), .editSection select, .editSection textarea { width: 100%; box-sizing: border-box; }
+.editSection textarea { min-height: 9rem; }
+.editSection > h4 { margin-bottom: .25rem; }
+.messageCard fieldset { border: 1px solid var(--line); border-radius: .5rem; padding: .75rem; min-width: 0; }
+.messageCard fieldset label { overflow-wrap: anywhere; }
+.messageCard .form > .messageActions > .primary { margin-left: 0; }
+.messageCard .form > .messageActions > details { flex: 1 0 100%; }
+.deliverySettings { border-top: 1px solid var(--line); padding-top: 1.5rem; }
+.messageContent .text { margin: 0 0 1rem; }
+.scheduleBlock { border-top: 1px solid var(--line); margin-top: 1.4rem; padding-top: 1.2rem; }
+.scheduleBlock label { font-size: .85rem; }
+.scheduleBlock input { width: 100%; box-sizing: border-box; }
+.scheduleBlock .scheduleButton { margin-top: .7rem; width: 100%; }
+.messageActions { border-top: 1px solid var(--line); display: flex; align-items: start; gap: .75rem; flex-wrap: wrap; padding-top: 1rem; margin-top: 1.5rem; }
+.messageActions > .primary { margin-left: auto; }
+.secondaryActions { display: grid; gap: .5rem; margin-block: .5rem; }
+.disclosure > summary { min-height: 44px; align-content: center; cursor: pointer; color: var(--muted); font-size: .85rem; }
+.disclosure > label, .disclosure > .toolbar { margin-block: .5rem; }
+.deliveryWarning { padding: .75rem; background: var(--surface-2); border-left: 3px solid var(--accent); font-size: .85rem; }
+.recipientCount { font-weight: 650; margin-bottom: .3rem; }
+.recipientList { list-style: none; padding: 0; display: grid; gap: .75rem; overflow-wrap: anywhere; }
+.recipientList small { display: block; }
+.personName { flex: 1 0 100%; overflow-wrap: anywhere; }
+.fileList, .messageRows { display: grid; list-style: none; padding: 0; margin: .75rem 0; gap: .65rem; }
+.fileList li { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.page .fileTile, .eventEditor .fileTile { display: flex; align-items: center; gap: .75rem; padding: .75rem; text-align: left; width: 100%; min-width: 0; }
+.fileTile > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.fileTile small, .messageRow small { display: block; margin-top: .2rem; }
+.fileType { flex-shrink: 0; background: var(--surface-2); color: var(--muted); border-radius: .4rem; padding: .7rem .45rem; font-size: .7rem; }
+.page .messageRow, .eventEditor .messageRow { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; text-align: left; padding: .85rem; min-width: 0; }
+.messageRow > span { min-width: 0; overflow-wrap: anywhere; }
+.messageRow > span:first-child { flex: 1; }
+.messageRow strong { font-weight: 600; }
+.batchRow { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.batchRow > .messageRow { flex: 1; }
+.batchRow > input[type="datetime-local"] { flex-basis: 100%; }
+.eventActions { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .65rem; align-items: center; }
+.eventActions > span { font-size: .75rem; }
+.eventActions > div { display: flex; gap: .6rem; margin-left: auto; }
+.eventActions button, .messageCard button, .eventEditor button { font: inherit; min-height: 44px; padding: .6rem .85rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--surface); color: var(--ink); line-height: 1.4; cursor: pointer; }
+.eventActions button:disabled, .eventEditor button:disabled { opacity: .55; cursor: default; }
+.eventActions .primary, .eventEditor .primary, .messageCard .primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.eventActions :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.page .quiet, .eventEditor .quiet { color: var(--accent); background: transparent; border-color: transparent; }
+.page .danger, .eventEditor .danger { color: var(--danger, #ad3342); }
+@container (min-width: 600px) {
+  .deliveryGrid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1.75rem; }
+  .editGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .deliverySettings { border-top: 0; padding-top: 0; border-left: 1px solid var(--line); padding-left: 1.5rem; }
+}
+@container (max-width: 420px) {
+  .messageActions > .primary { width: 100%; }
+}
 .dangerZone { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 @media (max-width: 700px) {
   .page { padding-top: 0; }
